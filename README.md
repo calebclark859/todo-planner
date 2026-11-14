@@ -2,6 +2,10 @@
 
 A browser-based planner built with plain **HTML, CSS, and JavaScript**: no frameworks, no server, no build step. It organizes multiple to-do lists, from homework to bucket lists, and (by the final milestone) ranks items by priority and due date so the most important tasks come first.
 
+## Notes
+
+This project was made as a University project at BYU, built using Claude AI, for the purpose of teaching the student to build projects using AI while still making their own contributions and understanding how the code works.
+
 ## How to run
 
 Download or clone the repo, then open `index.html` in any modern browser. Your data is saved in that browser's local storage.
