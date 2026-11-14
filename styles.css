@@ -1,0 +1,137 @@
+/* ===== Theme variables (placeholder look; real design chosen in Milestone 3) ===== */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --text: #1f2328;
+  --muted: #6b7280;
+  --border: #e3e5e8;
+  --accent: #3b6fd8;
+  --danger: #c93c3c;
+  --radius: 8px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Make the `hidden` attribute always win, even over display:flex below */
+[hidden] { display: none !important; }
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+button, input, textarea { font: inherit; }
+
+/* ===== Header ===== */
+.app-header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 0.75rem 1rem;
+}
+.app-header h1 { margin: 0; font-size: 1.25rem; }
+
+/* ===== Main list view ===== */
+.app-main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 4rem;
+}
+.list-title { margin: 0 0 1rem; }
+
+.quick-add { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+.quick-add input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.quick-add button,
+.edit-actions button {
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+}
+/* Two classes (.edit-actions .btn-primary) outrank ".edit-actions button"
+   (one class + one element), so the blue background wins. */
+.quick-add button,
+.edit-actions .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* ===== Items ===== */
+.item-list { list-style: none; margin: 0; padding: 0; }
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.4rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.item-check { width: 1.1rem; height: 1.1rem; cursor: pointer; flex-shrink: 0; }
+
+/* The name is a <button> so it's keyboard-accessible; strip button styling */
+.item-name {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 0.2rem 0;
+  color: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.item-name:hover { color: var(--accent); }
+.item-notes-flag { font-size: 0.85rem; opacity: 0.6; }
+
+.item.is-done .item-name { text-decoration: line-through; color: var(--muted); }
+
+.empty-message { color: var(--muted); text-align: center; padding: 1.5rem 0; }
+
+/* ===== Completed section ===== */
+.completed-section { margin-top: 1.5rem; }
+.completed-section summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+/* ===== Edit panel (slides over from the right) ===== */
+.edit-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(380px, 100%);
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  box-shadow: -4px 0 16px rgba(0, 0, 0, 0.08);
+  padding: 1.25rem;
+  overflow-y: auto;
+}
+.edit-form { display: flex; flex-direction: column; gap: 0.4rem; }
+.edit-form h2 { margin: 0 0 0.5rem; font-size: 1.1rem; }
+.edit-form label { font-weight: 600; font-size: 0.9rem; margin-top: 0.5rem; }
+.edit-form input,
+.edit-form textarea {
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  resize: vertical;
+}
+.edit-actions { display: flex; gap: 0.5rem; margin-top: 1rem; flex-wrap: wrap; }
+.edit-actions .btn-danger { margin-left: auto; color: var(--danger); border-color: var(--danger); }
+
+/* Visible keyboard focus everywhere */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

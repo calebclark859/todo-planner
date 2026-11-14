@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Planner</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>Planner</h1>
+  </header>
+
+  <main class="app-main">
+    <section id="list-view" class="list-view">
+      <h2 class="list-title">My List</h2>
+
+      <!-- Quick-add: a <form> so pressing Enter submits it automatically -->
+      <form id="quick-add" class="quick-add">
+        <input id="quick-add-input" type="text" maxlength="200" autocomplete="off"
+               placeholder="Add a task and press Enter" aria-label="New task name">
+        <button type="submit">Add</button>
+      </form>
+
+      <ul id="todo-list" class="item-list"></ul>
+      <p id="empty-message" class="empty-message" hidden></p>
+
+      <!-- <details> collapses/expands by itself, no JavaScript needed -->
+      <details id="completed-section" class="completed-section" hidden>
+        <summary>Completed (<span id="done-count">0</span>)</summary>
+        <ul id="done-list" class="item-list"></ul>
+      </details>
+    </section>
+  </main>
+
+  <!-- Edit panel: hidden until an item is clicked -->
+  <aside id="edit-panel" class="edit-panel" hidden aria-labelledby="edit-title">
+    <form id="edit-form" class="edit-form">
+      <h2 id="edit-title">Edit task</h2>
+
+      <label for="edit-name">Name</label>
+      <input id="edit-name" type="text" maxlength="200" required>
+
+      <label for="edit-notes">Notes</label>
+      <textarea id="edit-notes" rows="6" placeholder="Details, links, ideas…"></textarea>
+
+      <div class="edit-actions">
+        <button type="submit" class="btn-primary">Save</button>
+        <button type="button" id="edit-cancel">Cancel</button>
+        <button type="button" id="edit-delete" class="btn-danger">Delete</button>
+      </div>
+    </form>
+  </aside>
+
+  <!-- Order matters: each file can use things defined in the files above it -->
+  <script src="js/storage.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
