@@ -59,10 +59,10 @@ button, input, textarea { font: inherit; }
   background: var(--surface);
   cursor: pointer;
 }
+/* Two classes (.edit-actions .btn-primary) outrank ".edit-actions button"
+   (one class + one element), so the blue background wins. */
 .quick-add button,
-.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-
-.btn-primary { color: var(--text);}
+.edit-actions .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 
 /* ===== Items ===== */
 .item-list { list-style: none; margin: 0; padding: 0; }
@@ -131,7 +131,7 @@ button, input, textarea { font: inherit; }
   resize: vertical;
 }
 .edit-actions { display: flex; gap: 0.5rem; margin-top: 1rem; flex-wrap: wrap; }
-.btn-danger { margin-left: auto; color: var(--danger); border-color: var(--danger) !important; }
+.edit-actions .btn-danger { margin-left: auto; color: var(--danger); border-color: var(--danger); }
 
 /* Visible keyboard focus everywhere */
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
