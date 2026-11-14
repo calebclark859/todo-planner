@@ -1,0 +1,197 @@
+# Planner — Roadmap
+
+A browser-based planner built with **only HTML, CSS, and JavaScript**: no frameworks, no server, no build step. It holds any number of to-do lists, from serious ones (homework, chores) to fun ones (bucket list, movies to watch). It ranks items by priority and due date so the most important and urgent tasks get done first and everything gets done on time.
+
+The app is built in **4 milestones**. Each one is a complete, working app that the next milestone extends.
+
+---
+
+## Final feature spec (what the finished app does)
+
+| Area | Behavior |
+|---|---|
+| **Lists** | User-created containers with a name, emoji, and color. Lists have no priority or date of their own. |
+| **Items** | Name (required); priority 0–10 (0 or blank = none, 10 = highest); optional due date; optional due time; optional notes; done/not done. |
+| **Adding/editing** | Quick-add: type a name and press Enter. Click an item to open an edit panel with all its fields. |
+| **Completing** | A checked item is crossed out and moves to a collapsible **Completed** section. It can be unchecked. |
+| **Ranking** | Urgency score = `priority + dateBonus` (table below), shown as a badge on each item. |
+| **To-do next** | A combined view of undone items from **all** lists, sorted by score. Items with score 0 (e.g. movies) are hidden here and appear only in their own list. |
+| **Saving** | Auto-saves to the browser (`localStorage`). Export/import a `.json` backup file. |
+| **Search** | Filter items by name or notes. |
+| **Devices** | Desktop and phone. Under 700px wide, the sidebar becomes a ☰ menu. |
+
+### Urgency score
+
+`score = priority + dateBonus`
+
+The bonus is based on **hours left** until the item is due. An item with a date but no time is due at 23:59 that day.
+
+| Time until due | dateBonus |
+|---|---|
+| Overdue | +6 |
+| Within 24 hours | +5 |
+| Within 3 days | +3 |
+| Within 7 days | +1 |
+| Later, or no date | 0 |
+
+Ties are broken by the earliest due date, then by the oldest creation time.
+
+*Example:* a priority-5 item due today scores 5 + 5 = **10**, which ties a priority-10 item due next month (10 + 0 = **10**).
+
+---
+
+## File structure
+
+```
+AIProject-planner/
+├── index.html        Page skeleton: sidebar, main view, edit panel
+├── styles.css        All styling, including the mobile layout
+├── ROADMAP.md        This file
+└── js/
+    ├── storage.js    Save/load localStorage, data migration, export/import
+    ├── state.js      The data in memory + operations (add, edit, delete, toggle…)
+    ├── score.js      Pure ranking functions (Milestone 4)
+    ├── ui.js         Functions that draw the page from the data
+    └── app.js        Startup + connecting clicks/keys to actions
+```
+
+**Why plain `<script>` tags instead of `import`/`export` modules?** Browsers block JS modules on pages opened straight from disk (`file://`). With ordinary script tags loaded in order, you can run the app by double-clicking `index.html`.
+
+### Saved data shape (final version)
+
+```js
+{
+  version: 3,
+  lists: [{ id, name, emoji, color, createdAt }],
+  items: [{ id, listId, name, priority, dueDate, dueTime, notes, done, doneAt, createdAt }]
+}
+```
+
+The `version` number matters. Each milestone changes the data's shape, so `storage.js` has a `migrate()` function that upgrades older saved data step by step (v1 → v2 → v3). Upgrading the app never loses your lists.
+
+---
+
+## Milestone 1 — Basic single-list to-do planner
+
+**Goal:** One working to-do list that remembers its contents.
+
+**Features**
+- [ ] Quick-add: type an item name and press Enter
+- [ ] Check an item off, and uncheck it
+- [ ] Completed items move to a collapsible "Completed" section
+- [ ] Click an item to open an edit panel: change name, add notes, delete
+- [ ] Auto-save to `localStorage` and reload on startup
+
+**Files created:** `index.html`, `styles.css`, `js/storage.js`, `js/state.js`, `js/ui.js`, `js/app.js`
+
+**Data (v1)**
+```js
+{ version: 1, items: [{ id, name, notes, done, doneAt, createdAt }] }
+```
+
+**Concepts you'll learn:** DOM manipulation, event listeners, event delegation, `localStorage` + `JSON.stringify/parse`, separating *data* from *display*.
+
+**Done when**
+- [ ] Items can be added, checked, unchecked, edited, and deleted
+- [ ] Refreshing the page keeps everything
+- [ ] No errors in the browser DevTools console
+
+---
+
+## Milestone 2 — Multiple lists + due dates
+
+**Goal:** Organize items into many lists and track when they're due.
+
+**Features**
+- [ ] Sidebar showing all lists; click one to view it
+- [ ] Create, rename, and delete lists (delete asks "Are you sure?")
+- [ ] Edit panel gains an optional **due date** and **due time**
+- [ ] Overdue dates are shown in red, and items due today are highlighted
+- [ ] Within a list, undone items are sorted by soonest due date (no date last)
+- [ ] Phone layout: the sidebar collapses behind a ☰ button
+
+**Files changed:** all existing files (mostly `state.js`, `ui.js`, `styles.css`)
+
+**Data (v2)**: adds a `lists` array, and `listId`, `dueDate`, `dueTime` on items.
+**Migration v1 → v2:** existing items are moved into a new list called "My List".
+
+**Concepts you'll learn:** relating data with IDs (`listId`), working with dates in JS, sorting with comparison functions, CSS media queries, data migration.
+
+**Done when**
+- [ ] Several lists work independently
+- [ ] Due dates display, flag overdue items, and sort correctly
+- [ ] Data saved by Milestone 1 loads correctly into "My List"
+
+---
+
+## Milestone 3 — Priority + list customization
+
+**Goal:** Say how important each item is, and make lists easy to tell apart.
+
+**🎨 Design phase (before any Milestone 3 code)**
+- [ ] Short design interview: mood/style, colors, fonts, density, how priority should look
+- [ ] Build **3 distinct mockup designs** of the full app (sidebar, list view, edit panel, priority chips, list emoji/colors)
+- [ ] You pick one (or mix parts); the chosen design becomes the app's styling from here on
+
+**Features**
+- [ ] Edit panel gains **priority 0–10**, shown on each item as a colored chip (cooler = low, hotter = high)
+- [ ] Within a list, sort by priority (high to low), then by due date
+- [ ] Lists get an **emoji** and **color**, chosen when creating or renaming. They show in the sidebar and list header.
+- [ ] Search box filters the current list by name or notes
+
+**Files changed:** `state.js`, `ui.js`, `styles.css`, `storage.js`, `index.html`
+
+**Data (v3)**: adds `priority` on items, and `emoji`, `color` on lists.
+**Migration v2 → v3:** priority defaults to 0 (none), and lists get a default emoji (📋) and color.
+
+**Concepts you'll learn:** multi-key sorting, form inputs (range/number/color), CSS custom properties, filtering arrays.
+
+**Done when**
+- [ ] Items sort by priority, then due date
+- [ ] List emoji/color persist after a refresh
+- [ ] Search narrows the list as you type
+- [ ] Milestone 2 data migrates correctly
+
+---
+
+## Milestone 4 — Combined ranking + "To-do next" view
+
+**Goal:** One screen that tells you what to work on next, across all lists.
+
+**🎨 Design phase (before any Milestone 4 code)**
+- [ ] Short design interview focused on the new pieces: the To-do next view, score badges, overdue/urgent emphasis, export/import controls
+- [ ] Build **3 distinct mockups** of those pieces, consistent with the style chosen in Milestone 3
+- [ ] You pick one before coding begins
+
+**Features**
+- [ ] `js/score.js` with pure functions: `dateBonus(item, now)`, `score(item, now)`, `compareItems(a, b)`
+- [ ] Every item shows a **score badge**, and list views sort by score
+- [ ] **To-do next** at the top of the sidebar, opened by default: all undone items with score > 0 from every list, sorted by score, each tagged with its list's emoji and color
+- [ ] Search works across all lists in To-do next
+- [ ] **Export** downloads `planner-backup-YYYY-MM-DD.json`
+- [ ] **Import** reads a backup file, checks it's valid, asks for confirmation, then replaces the data
+- [ ] Final polish: empty-state messages, keyboard focus styles, small visual touches
+
+**Files created/changed:** new `js/score.js`, plus `ui.js`, `app.js`, `storage.js`, `index.html`, `styles.css`
+
+**Data:** no shape change. The score is *calculated* each time, never stored, so it's always up to date.
+
+**Concepts you'll learn:** pure functions (and why they're easy to test), weighted scoring, combining data from multiple sources, file download/upload with `Blob` and `FileReader`, validating untrusted input.
+
+**Done when**
+- [ ] Ordering matches the score table (test by calling `score(...)` in the DevTools console)
+- [ ] Items with score 0 do not appear in To-do next but do appear in their list
+- [ ] Export → delete a list → import restores everything
+- [ ] Importing a non-backup file shows an error and changes nothing
+- [ ] Works at phone width (DevTools device mode)
+
+---
+
+## Deferred ideas (after Milestone 4)
+
+- Tags (e.g. `#school`) that work across lists
+- Subtasks / checklists inside an item
+- Recurring tasks ("every Monday")
+- Dark mode
+- Drag-and-drop reordering
+- Browser notifications for upcoming due dates
