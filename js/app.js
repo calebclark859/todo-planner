@@ -1,8 +1,12 @@
 // app.js: connects what the user does (clicks, typing) to state + ui.
-// Pattern for every action: 1) figure out which item, 2) change data, 3) render().
+// Pattern for every action: 1) figure out which item/list, 2) change data, 3) render().
 
 function render() {
-  renderItems(getItems());
+  const now = Date.now();
+  const active = getActiveList();
+  renderSidebar(getLists(), active.id, appData.items);
+  renderListHeader(active, getLists().length > 1);
+  renderItems(getItemsForList(active.id), now);
 }
 
 // Which item does this click/change belong to? (via the <li data-id="...">)
@@ -11,7 +15,59 @@ function itemIdFromEvent(event) {
   return li ? li.dataset.id : null;
 }
 
-// --- Quick-add: pressing Enter inside a <form> fires "submit" ---
+// ===== Sidebar: switching and creating lists =====
+
+els.listNav.addEventListener('click', event => {
+  const button = event.target.closest('.list-nav-item');
+  if (!button) return;
+  closeEditPanel();
+  endRename();
+  setActiveList(button.dataset.listId);
+  setSidebarOpen(false); // on phones, close the menu after picking a list
+  render();
+  els.quickAddInput.focus();
+});
+
+els.newListForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const list = addList(els.newListInput.value);
+  if (!list) return;
+  els.newListInput.value = '';
+  closeEditPanel();
+  setSidebarOpen(false);
+  render();
+  els.quickAddInput.focus();
+});
+
+// ===== List header: rename and delete =====
+
+els.renameButton.addEventListener('click', () => startRename(getActiveList()));
+
+els.renameForm.addEventListener('submit', event => {
+  event.preventDefault();
+  renameList(getActiveList().id, els.renameInput.value); // blank names are ignored
+  endRename();
+  render();
+});
+
+// Clicking away from the rename box cancels it.
+// (Pressing Enter submits first, so this doesn't undo a rename.)
+els.renameInput.addEventListener('blur', endRename);
+
+els.deleteListButton.addEventListener('click', () => {
+  const list = getActiveList();
+  const count = getItemsForList(list.id).length;
+  const message = 'Delete the list "' + list.name + '"' +
+    (count ? ' and its ' + count + ' item' + (count === 1 ? '' : 's') : '') +
+    "? This can't be undone.";
+  if (!confirm(message)) return;
+  closeEditPanel();
+  deleteList(list.id);
+  render();
+});
+
+// ===== Quick-add: pressing Enter inside a <form> fires "submit" =====
+
 els.quickAddForm.addEventListener('submit', event => {
   event.preventDefault(); // stop the browser from reloading the page
   const item = addItem(els.quickAddInput.value);
@@ -21,7 +77,8 @@ els.quickAddForm.addEventListener('submit', event => {
   }
 });
 
-// --- Event delegation: ONE listener on the whole list area handles every item ---
+// ===== Event delegation: ONE listener on the whole list area handles every item =====
+
 els.listView.addEventListener('change', event => {
   if (!event.target.matches('.item-check')) return;
   const id = itemIdFromEvent(event);
@@ -36,7 +93,15 @@ els.listView.addEventListener('click', event => {
   if (item) openEditPanel(item);
 });
 
-// --- Edit panel ---
+// ===== Edit panel =====
+
+els.editDate.addEventListener('input', syncTimeField);
+
+els.editClearDate.addEventListener('click', () => {
+  els.editDate.value = '';
+  syncTimeField();
+});
+
 els.editForm.addEventListener('submit', event => {
   event.preventDefault();
   const id = getEditingId();
@@ -46,7 +111,13 @@ els.editForm.addEventListener('submit', event => {
     els.editName.focus();
     return;
   }
-  updateItem(id, { name, notes: els.editNotes.value });
+  const dueDate = els.editDate.value || null;
+  updateItem(id, {
+    name,
+    notes: els.editNotes.value,
+    dueDate,
+    dueTime: dueDate ? (els.editTime.value || null) : null,
+  });
   closeEditPanel();
   render();
 });
@@ -62,11 +133,26 @@ els.editDelete.addEventListener('click', () => {
   render();
 });
 
-// Escape key closes the edit panel
+// ===== Mobile menu =====
+
+els.menuToggle.addEventListener('click', () => {
+  setSidebarOpen(!document.body.classList.contains('sidebar-open'));
+});
+els.backdrop.addEventListener('click', () => setSidebarOpen(false));
+
+// ===== Escape key: cancel rename, close edit panel, or close the menu =====
+
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && !els.editPanel.hidden) closeEditPanel();
+  if (event.key !== 'Escape') return;
+  if (isRenaming()) endRename();
+  else if (!els.editPanel.hidden) closeEditPanel();
+  else setSidebarOpen(false);
 });
 
-// --- Start the app ---
+// ===== Start the app =====
+
 render();
 els.quickAddInput.focus();
+
+// Re-draw every minute so "Today" / "Overdue" labels stay correct while the page is open.
+setInterval(render, 60 * 1000);

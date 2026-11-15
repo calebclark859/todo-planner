@@ -1,34 +1,80 @@
 // state.js: the app's data in memory, plus every operation that changes it.
 // This file never touches the page (HTML). Each change is saved immediately.
+// Rule (invariant): there is always at least one list, and activeListId points to one.
 
 let appData = loadData();
 
-// Unique ID for each item. randomUUID is built into modern browsers;
-// the fallback combines the time with a random number.
-function makeId() {
-  if (window.crypto && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return Date.now().toString(36) + Math.random().toString(36).slice(2);
+// ===== Lists =====
+
+function getLists() {
+  return appData.lists;
 }
 
-function getItems() {
-  return appData.items;
+function findList(id) {
+  return appData.lists.find(list => list.id === id) || null;
+}
+
+function getActiveList() {
+  return findList(appData.activeListId) || appData.lists[0];
+}
+
+function setActiveList(id) {
+  if (!findList(id)) return;
+  appData.activeListId = id;
+  saveData(appData);
+}
+
+// Returns the new list (which becomes active), or null if the name was blank.
+function addList(name) {
+  const trimmed = name.trim();
+  if (!trimmed) return null;
+  const list = makeList(trimmed);
+  appData.lists.push(list);
+  appData.activeListId = list.id;
+  saveData(appData);
+  return list;
+}
+
+function renameList(id, name) {
+  const list = findList(id);
+  const trimmed = name.trim();
+  if (!list || !trimmed) return;
+  list.name = trimmed;
+  saveData(appData);
+}
+
+// Deletes a list AND its items. Refuses to delete the only list. Returns true if deleted.
+function deleteList(id) {
+  if (appData.lists.length <= 1 || !findList(id)) return false;
+  appData.lists = appData.lists.filter(list => list.id !== id);
+  appData.items = appData.items.filter(item => item.listId !== id);
+  if (appData.activeListId === id) appData.activeListId = appData.lists[0].id;
+  saveData(appData);
+  return true;
+}
+
+// ===== Items =====
+
+function getItemsForList(listId) {
+  return appData.items.filter(item => item.listId === listId);
 }
 
 function findItem(id) {
   return appData.items.find(item => item.id === id) || null;
 }
 
-// Returns the new item, or null if the name was blank.
+// Adds to the active list. Returns the new item, or null if the name was blank.
 function addItem(name) {
   const trimmed = name.trim();
   if (!trimmed) return null;
 
   const item = {
     id: makeId(),
+    listId: getActiveList().id,
     name: trimmed,
     notes: '',
+    dueDate: null,   // "YYYY-MM-DD" or null
+    dueTime: null,   // "HH:MM" or null
     done: false,
     doneAt: null,
     createdAt: Date.now(),
@@ -38,7 +84,7 @@ function addItem(name) {
   return item;
 }
 
-// `changes` is an object like { name: 'New name', notes: '...' }
+// `changes` is an object like { name: 'New name', dueDate: '2026-11-20' }
 function updateItem(id, changes) {
   const item = findItem(id);
   if (!item) return;
