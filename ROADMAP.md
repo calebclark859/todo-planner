@@ -130,15 +130,23 @@ The `version` number matters. Each milestone changes the data's shape, so `stora
 **Goal:** Say how important each item is, and make lists easy to tell apart.
 
 **🎨 Design phase (before any Milestone 3 code)**
-- [ ] Short design interview: mood/style, colors, fonts, density, how priority should look
-- [ ] Build **3 distinct mockup designs** of the full app (sidebar, list view, edit panel, priority chips, list emoji/colors)
-- [ ] You pick one (or mix parts); the chosen design becomes the app's styling from here on
+- [x] Short design interview: mood/style, colors, fonts, density, how priority should look
+- [x] Build **3 distinct mockup designs** of the full app (sidebar, list view, edit panel, priority chips, list emoji/colors)
+- [x] You pick one (or mix parts); the chosen design becomes the app's styling from here on
+
+**Chosen design: "Journal + accent"** (picked after a second round of 2 sketches combining A and B)
+- Light cream "paper journal" look: Fraunces headings, Source Serif 4 body, Caveat handwriting for list titles and "Edit task"; lined task rows
+- The **open list's color themes the page**: buttons, focus rings, the task being edited, "Today" badges, checkboxes, the priority slider, the list title, and a faint tint on the edit panel
+- Sidebar: the selected list is lightly tinted in its color; other lists show a small color **bar** at the side
+- Priority chips use earthy tones from cool/olive (low) to solid terracotta (9–10)
+- List colors are dark enough for white button text (contrast-checked)
+- Dark mode is planned for after Milestone 4; colors are CSS variables so it can be added later
 
 **Features**
-- [ ] Edit panel gains **priority 0–10**, shown on each item as a colored chip (cooler = low, hotter = high)
-- [ ] Within a list, sort by priority (high to low), then by due date
-- [ ] Lists get an **emoji** and **color**, chosen when creating or renaming. They show in the sidebar and list header.
-- [ ] Search box filters the current list by name or notes
+- [x] Edit panel gains **priority 0–10**, shown on each item as a colored chip (cooler = low, hotter = high)
+- [x] Within a list, sort by priority (high to low), then by due date
+- [x] Lists get an **emoji** and **color**, chosen when creating or renaming. They show in the sidebar and list header.
+- [x] Search box filters the current list by name or notes
 
 **Files changed:** `state.js`, `ui.js`, `styles.css`, `storage.js`, `index.html`
 
@@ -148,10 +156,10 @@ The `version` number matters. Each milestone changes the data's shape, so `stora
 **Concepts you'll learn:** multi-key sorting, form inputs (range/number/color), CSS custom properties, filtering arrays.
 
 **Done when**
-- [ ] Items sort by priority, then due date
-- [ ] List emoji/color persist after a refresh
-- [ ] Search narrows the list as you type
-- [ ] Milestone 2 data migrates correctly
+- [x] Items sort by priority, then due date
+- [x] List emoji/color persist after a refresh
+- [x] Search narrows the list as you type
+- [x] Milestone 2 data migrates correctly
 
 ---
 
