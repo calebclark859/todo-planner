@@ -25,14 +25,33 @@ function setActiveList(id) {
 }
 
 // Returns the new list (which becomes active), or null if the name was blank.
-function addList(name) {
+// `style` is { emoji, color }; anything missing or invalid falls back to a default.
+function addList(name, style = {}) {
   const trimmed = name.trim();
   if (!trimmed) return null;
-  const list = makeList(trimmed);
+  const emoji = style.emoji || DEFAULT_EMOJI;
+  const color = isValidColor(style.color) ? style.color : nextListColor();
+  const list = makeList(trimmed, emoji, color);
   appData.lists.push(list);
   appData.activeListId = list.id;
   saveData(appData);
   return list;
+}
+
+// Change a list's emoji and/or color. Pass only what changes, e.g. { color: '#5E6B2E' }.
+function updateListStyle(id, style) {
+  const list = findList(id);
+  if (!list) return;
+  if (style.emoji) list.emoji = style.emoji;
+  if (isValidColor(style.color)) list.color = style.color;
+  saveData(appData);
+}
+
+// Suggest a color no list is using yet (or cycle through them if all are taken).
+function nextListColor() {
+  const used = new Set(appData.lists.map(list => list.color));
+  const unused = LIST_COLORS.find(c => !used.has(c.value));
+  return (unused || LIST_COLORS[appData.lists.length % LIST_COLORS.length]).value;
 }
 
 function renameList(id, name) {
@@ -73,6 +92,7 @@ function addItem(name) {
     listId: getActiveList().id,
     name: trimmed,
     notes: '',
+    priority: 0,     // 0 = none, 1–10 (10 = most important)
     dueDate: null,   // "YYYY-MM-DD" or null
     dueTime: null,   // "HH:MM" or null
     done: false,
@@ -89,7 +109,17 @@ function updateItem(id, changes) {
   const item = findItem(id);
   if (!item) return;
   Object.assign(item, changes);
+  item.priority = cleanPriority(item.priority);
   saveData(appData);
+}
+
+// Multi-key sort: highest priority first; when priorities tie,
+// fall back to the due-date order (soonest first, no date last).
+// compareByDue lives in dates.js; it's only *called* once the page has
+// loaded every script, so it doesn't matter that dates.js loads after this file.
+function compareByPriority(a, b) {
+  if (a.priority !== b.priority) return b.priority - a.priority;
+  return compareByDue(a, b);
 }
 
 function toggleDone(id) {

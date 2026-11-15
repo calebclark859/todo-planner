@@ -2,7 +2,20 @@
 // No other file touches localStorage directly; they call these functions.
 
 const STORAGE_KEY = 'planner-data';
-const CURRENT_VERSION = 2;
+const CURRENT_VERSION = 3;
+
+// List colors. Each is dark enough for white button text to stay readable
+// (contrast ratio of at least 4.5:1), since the open list's color themes the buttons.
+const LIST_COLORS = [
+  { name: 'Terracotta', value: '#A84A28' },
+  { name: 'Olive',      value: '#5E6B2E' },
+  { name: 'Ochre',      value: '#8A6418' },
+  { name: 'Slate blue', value: '#4F6F82' },
+  { name: 'Plum',       value: '#7E4E6E' },
+  { name: 'Pine',       value: '#2F6B5E' },
+];
+const LIST_EMOJIS = ['📋', '📚', '🏠', '🎬', '🌍', '🛒', '💪', '🎵', '✈️', '🍳', '💼', '🎮'];
+const DEFAULT_EMOJI = LIST_EMOJIS[0];
 
 // Unique IDs. randomUUID is built into modern browsers;
 // the fallback combines the time with a random number.
@@ -13,8 +26,19 @@ function makeId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2);
 }
 
-function makeList(name) {
-  return { id: makeId(), name, createdAt: Date.now() };
+// A color must look exactly like "#A84A28" before it goes anywhere near the CSS.
+function isValidColor(color) {
+  return typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
+}
+
+// Priority must be a whole number from 0 (none) to 10 (most important).
+function cleanPriority(value) {
+  const n = Math.round(Number(value));
+  return Number.isFinite(n) ? Math.min(10, Math.max(0, n)) : 0;
+}
+
+function makeList(name, emoji = DEFAULT_EMOJI, color = LIST_COLORS[0].value) {
+  return { id: makeId(), name, emoji, color, createdAt: Date.now() };
 }
 
 function emptyData() {
@@ -75,12 +99,31 @@ function migrate(data) {
     };
   }
 
+  // v2 → v3: lists get an emoji + color (colors handed out in turn); items get priority 0.
+  if (data.version === 2) {
+    data = {
+      ...data,
+      version: 3,
+      lists: data.lists.map((list, i) => ({
+        ...list,
+        emoji: DEFAULT_EMOJI,
+        color: LIST_COLORS[i % LIST_COLORS.length].value,
+      })),
+      items: data.items.map(item => ({ ...item, priority: 0 })),
+    };
+  }
+
   if (data.version !== CURRENT_VERSION || !Array.isArray(data.lists)) {
     throw new Error('Unknown data version: ' + data.version);
   }
 
-  // Repairs: there must be at least one list, and the active list must exist.
+  // Repairs: never trust stored data blindly, even data this app wrote.
   if (data.lists.length === 0) data.lists.push(makeList('My List'));
+  data.lists.forEach(list => {
+    if (typeof list.emoji !== 'string' || !list.emoji) list.emoji = DEFAULT_EMOJI;
+    if (!isValidColor(list.color)) list.color = LIST_COLORS[0].value;
+  });
+  data.items.forEach(item => { item.priority = cleanPriority(item.priority); });
   if (!data.lists.some(list => list.id === data.activeListId)) {
     data.activeListId = data.lists[0].id;
   }

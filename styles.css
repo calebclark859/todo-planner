@@ -1,16 +1,27 @@
-/* ===== Theme variables (placeholder look; real design chosen in Milestone 3) ===== */
+/* ===== Theme variables: "Journal + accent" design (Milestone 3) =====
+   The --accent* values are defaults; app.js overwrites them with the open
+   list's color, so the whole page re-themes when you switch lists. */
 :root {
-  --bg: #f6f7f9;
-  --surface: #ffffff;
-  --text: #1f2328;
-  --muted: #6b7280;
-  --border: #e3e5e8;
-  --accent: #3b6fd8;
-  --accent-soft: #e8effc;
-  --danger: #c93c3c;
-  --radius: 8px;
-  --sidebar-width: 240px;
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --paper: #FBF7EF;        /* page background */
+  --panel: #F6EFE2;        /* edit panel base */
+  --surface: #FFFDF8;      /* inputs */
+  --text: #2E2620;
+  --muted: #6E6257;
+  --line: #E6DCCB;
+  --line-dashed: #E2D6C2;
+  --input-border: #D9CCB6;
+  --danger: #A3321F;
+
+  --accent: #A84A28;
+  --accent-soft: rgba(168, 74, 40, 0.13);  /* tinted backgrounds */
+  --accent-ring: rgba(168, 74, 40, 0.22);  /* focus glow */
+  --accent-tint: rgba(168, 74, 40, 0.07);  /* faint panel tint */
+
+  --radius: 10px;
+  --sidebar-width: 250px;
+  --font-body: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-heading: "Fraunces", Georgia, serif;
+  --font-hand: "Caveat", "Segoe Print", "Comic Sans MS", cursive;
 }
 
 /* Make the `hidden` attribute always win, even over display:flex below */
@@ -31,15 +42,52 @@ body {
   grid-template-areas:
     "header  header"
     "sidebar main";
-  font-family: var(--font);
-  background: var(--bg);
+  font-family: var(--font-body);
+  font-size: 16px;
+  background: var(--paper);
   color: var(--text);
   line-height: 1.5;
 }
 
-button, input, textarea { font: inherit; }
+button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
-button:disabled { cursor: not-allowed; opacity: 0.5; }
+button:disabled { cursor: not-allowed; opacity: 0.45; }
+
+/* Focus: keyboard outline + glowing border on text fields, both in the accent color */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type="text"]:focus,
+input[type="search"]:focus,
+input[type="date"]:focus,
+input[type="time"]:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+input[type="checkbox"],
+input[type="range"] { accent-color: var(--accent); }
+
+/* Shared button styles */
+.btn-accent {
+  min-height: 44px;
+  padding: 0 20px;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+.btn-outline {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--text);
+  border-radius: 8px;
+  background: transparent;
+  font-weight: 600;
+}
+/* Two classes outrank ".list-actions button" (class + element), so no !important needed */
+.list-actions .btn-danger-text,
+.edit-actions .btn-danger-text { color: var(--danger); }
 
 /* ===== Header ===== */
 .app-header {
@@ -47,67 +95,102 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  padding: 0.75rem 1rem;
+  padding: 14px 28px;
+  border-bottom: 1px solid var(--line);
 }
-.app-header h1 { margin: 0; font-size: 1.25rem; }
+.app-header h1 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.today-label { margin-left: auto; font-size: 14px; color: var(--muted); }
 
 .menu-toggle {
   display: none; /* shown on small screens only */
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  border-radius: 8px;
   background: var(--surface);
   font-size: 1.2rem;
   line-height: 1;
-  padding: 0.35rem 0.6rem;
+  padding: 0.4rem 0.65rem;
 }
 
 /* ===== Sidebar ===== */
 .sidebar {
   grid-area: sidebar;
-  background: var(--surface);
-  border-right: 1px solid var(--border);
-  padding: 1rem 0.75rem;
+  padding: 24px 16px;
+  border-right: 1px solid var(--line);
+  background: var(--paper);
   overflow-y: auto;
 }
 .sidebar-title {
-  margin: 0 0 0.5rem 0.5rem;
-  font-size: 0.8rem;
+  margin: 0 0 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
   color: var(--muted);
 }
-.list-nav { list-style: none; margin: 0 0 0.75rem; padding: 0; }
+.list-nav { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 
 .list-nav-item {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 10px;
   width: 100%;
-  padding: 0.5rem;
+  min-height: 44px;
+  padding: 8px 10px;
   border: none;
   border-radius: var(--radius);
   background: none;
-  color: inherit;
   text-align: left;
 }
-.list-nav-item:hover { background: var(--bg); }
+.list-nav-item:hover { background: rgba(46, 38, 32, 0.05); }
+.list-nav-emoji { font-size: 18px; }
+.list-nav-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.list-nav-count { font-size: 13px; color: var(--muted); min-width: 16px; text-align: right; }
+/* Unselected lists: a small bar in the list's own color (set inline by ui.js) */
+.list-nav-bar { width: 4px; height: 18px; border-radius: 2px; flex-shrink: 0; }
+/* Selected list: tinted in the accent (= its own color), no bar */
 .list-nav-item[aria-current="true"] {
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 600;
 }
-.list-nav-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.list-nav-count { font-size: 0.8rem; color: var(--muted); }
+.list-nav-item[aria-current="true"] .list-nav-bar { visibility: hidden; }
 
+.new-list-form { display: flex; flex-direction: column; gap: 10px; }
 .new-list-form input {
   width: 100%;
-  padding: 0.5rem;
-  border: 1px dashed var(--border);
+  padding: 9px 10px;
+  border: 1px dashed #C9B79C;
   border-radius: var(--radius);
   background: transparent;
 }
+.new-list-extras { display: flex; flex-direction: column; gap: 10px; }
+
+/* Emoji + color picker (used in the New list form and the Style panel) */
+.style-picker { display: flex; flex-direction: column; gap: 10px; }
+.picker-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.emoji-option {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 17px;
+  line-height: 1;
+}
+.emoji-option[aria-pressed="true"] { background: #F1E6D3; border-color: #B9A585; }
+.color-option {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 999px;
+}
+.color-option[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--text); }
 
 /* Backdrop behind the sidebar on phones */
 .backdrop { display: none; }
@@ -115,73 +198,107 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 /* ===== Main list view ===== */
 .app-main {
   grid-area: main;
-  padding: 1.5rem 1rem 4rem;
+  padding: 28px 36px 48px;
   min-width: 0; /* lets long text wrap instead of stretching the grid */
 }
-.list-view { max-width: 680px; margin: 0 auto; }
+.list-view { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
 
 .list-header {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
+  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
+  gap: 12px;
 }
-.list-title { margin: 0; flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.rename-form { flex: 1; min-width: 0; }
+.list-heading { flex: 1; min-width: 0; }
+.list-title {
+  margin: 0;
+  font-family: var(--font-hand);
+  font-size: 52px;
+  font-weight: 700;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+.list-name { color: var(--accent); }
+.list-count { margin: 6px 0 0; font-size: 14px; font-weight: 600; color: var(--accent); }
 .rename-form input {
   width: 100%;
-  font-size: 1.5rem;
+  font-family: var(--font-hand);
+  font-size: 40px;
   font-weight: 700;
-  padding: 0.1rem 0.4rem;
+  padding: 0 10px;
   border: 1px solid var(--accent);
   border-radius: var(--radius);
-}
-.list-actions { display: flex; gap: 0.4rem; }
-.list-actions button {
-  padding: 0.35rem 0.7rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
   background: var(--surface);
-  font-size: 0.85rem;
 }
-.list-actions .btn-danger-text { color: var(--danger); }
+.list-actions { display: flex; gap: 4px; }
+.list-actions button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+}
+.list-actions button:hover { background: rgba(46, 38, 32, 0.05); }
 
-.quick-add { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+.style-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.toolbar { display: flex; gap: 10px; flex-wrap: wrap; }
+.quick-add { flex: 2 1 280px; display: flex; gap: 8px; }
 .quick-add input {
   flex: 1;
   min-width: 0;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid var(--border);
+  padding: 10px 14px;
+  border: 1px solid var(--input-border);
   border-radius: var(--radius);
   background: var(--surface);
 }
-.quick-add button,
-.edit-actions button {
-  padding: 0.6rem 1rem;
-  border: 1px solid var(--border);
+.search {
+  flex: 1 1 180px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--surface);
+  color: var(--muted);
 }
-/* Two classes (.edit-actions .btn-primary) outrank ".edit-actions button"
-   (one class + one element), so the blue background wins. */
-.quick-add button,
-.edit-actions .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+.search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+}
+.search input:focus { box-shadow: none; } /* the label shows the focus instead */
 
-/* ===== Items ===== */
+/* ===== Items (lined-journal rows) ===== */
 .item-list { list-style: none; margin: 0; padding: 0; }
+#todo-list { border-top: 1px solid var(--line); }
 
 .item {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.5rem 0.75rem;
-  margin-bottom: 0.4rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  gap: 12px;
+  min-height: 52px;
+  padding: 4px 10px;
+  border-bottom: 1px dashed var(--line-dashed);
 }
-.item-check { width: 1.1rem; height: 1.1rem; flex-shrink: 0; }
+.item-check { width: 18px; height: 18px; flex-shrink: 0; }
 
 /* The name is a <button> so it's keyboard-accessible; strip button styling */
 .item-name {
@@ -191,42 +308,64 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   background: none;
   border: none;
   padding: 0.2rem 0;
-  color: inherit;
   overflow-wrap: anywhere;
 }
 .item-name:hover { color: var(--accent); }
-.item-notes-flag { font-size: 0.85rem; opacity: 0.6; }
+.item-notes-flag { display: inline-flex; color: var(--muted); }
+
+/* The task open in the edit panel */
+.item.is-editing {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  border-radius: var(--radius);
+}
+.item.is-editing .item-name { font-weight: 600; }
 
 /* Due date label */
-.item-due {
-  font-size: 0.8rem;
-  color: var(--muted);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
+.item-due { font-size: 13px; color: var(--muted); white-space: nowrap; flex-shrink: 0; }
 .item-due.is-today {
-  color: var(--accent);
-  background: var(--accent-soft);
-  padding: 0.1rem 0.5rem;
+  padding: 1px 10px;
   border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
   font-weight: 600;
 }
 .item-due.is-overdue { color: var(--danger); font-weight: 600; }
 
+/* Priority chips: cool/olive (low) → warm terracotta (high) */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.chip.p-none { background: #EFE8DC; color: var(--muted); }
+.chip.p-low  { background: #E2E7D3; color: #3E4A23; }
+.chip.p-mid  { background: #F1E3C4; color: #6A4A12; }
+.chip.p-high { background: #F4D2BF; color: #86361A; }
+.chip.p-top  { background: #A84A28; color: #fff; }
+
 .item.is-done .item-name { text-decoration: line-through; color: var(--muted); }
 
-.empty-message { color: var(--muted); text-align: center; padding: 1.5rem 0; }
+.empty-message { color: var(--muted); text-align: center; padding: 1.5rem 0; margin: 0; }
 
 /* ===== Completed section ===== */
-.completed-section { margin-top: 1.5rem; }
 .completed-section summary {
   cursor: pointer;
   color: var(--muted);
+  font-size: 14px;
   font-weight: 600;
   margin-bottom: 0.5rem;
 }
+.completed-section .item { border-bottom: none; min-height: 44px; }
 
-/* ===== Edit panel (slides over from the right) ===== */
+/* ===== Edit panel (slides over from the right, faintly tinted in the accent) ===== */
 .edit-panel {
   position: fixed;
   top: 0;
@@ -234,37 +373,63 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   bottom: 0;
   z-index: 30;
   width: min(380px, 100%);
-  background: var(--surface);
-  border-left: 1px solid var(--border);
-  box-shadow: -4px 0 16px rgba(0, 0, 0, 0.08);
-  padding: 1.25rem;
+  background-color: var(--panel);
+  background-image: linear-gradient(var(--accent-tint), var(--accent-tint)); /* tint layered over the cream */
+  border-left: 1px solid var(--line);
+  box-shadow: -4px 0 16px rgba(46, 38, 32, 0.08);
+  padding: 24px;
   overflow-y: auto;
 }
-.edit-form { display: flex; flex-direction: column; gap: 0.4rem; }
-.edit-form h2 { margin: 0 0 0.5rem; font-size: 1.1rem; }
-.edit-form label { font-weight: 600; font-size: 0.9rem; margin-top: 0.5rem; }
-.edit-form input,
+.edit-form { display: flex; flex-direction: column; gap: 6px; }
+.edit-form h2 {
+  margin: 0 0 6px;
+  font-family: var(--font-hand);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--accent);
+}
+.edit-form label { font-weight: 600; font-size: 13px; margin-top: 10px; }
+.edit-form input[type="text"],
+.edit-form input[type="date"],
+.edit-form input[type="time"],
 .edit-form textarea {
-  padding: 0.5rem 0.65rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  padding: 9px 12px;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: var(--surface);
   resize: vertical;
 }
-.date-row { display: flex; gap: 0.4rem; flex-wrap: wrap; }
-.date-row input { flex: 1; min-width: 8rem; }
+.field-row { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+.field-row label { margin-top: 0; }
+.edit-form input[type="range"] { width: 100%; margin: 4px 0 0; }
+.range-hints { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.date-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.date-row input { flex: 1 1 8rem; min-width: 0; }
 .date-row button {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
+  padding: 0 12px;
+  min-height: 40px;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: transparent;
 }
-.field-hint { margin: 0; font-size: 0.8rem; color: var(--muted); }
+.field-hint { margin: 0; font-size: 12px; color: var(--muted); }
 
-.edit-actions { display: flex; gap: 0.5rem; margin-top: 1rem; flex-wrap: wrap; }
-.edit-actions .btn-danger { margin-left: auto; color: var(--danger); border-color: var(--danger); }
-
-/* Visible keyboard focus everywhere */
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.edit-actions { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+.edit-actions #edit-cancel {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: transparent;
+}
+.edit-actions #edit-delete {
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0 12px;
+  border: none;
+  background: transparent;
+}
 
 /* ===== Phones / narrow screens ===== */
 @media (max-width: 700px) {
@@ -275,7 +440,10 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
       "main";
   }
 
+  .app-header { padding: 12px 16px; }
   .menu-toggle { display: inline-block; }
+  .app-main { padding: 20px 16px 40px; }
+  .list-title { font-size: 42px; }
 
   /* Sidebar becomes a panel that slides in from the left */
   .sidebar {
@@ -284,8 +452,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
     left: 0;
     bottom: 0;
     z-index: 20;
-    width: min(280px, 85%);
-    border-right: 1px solid var(--border);
+    width: min(290px, 85%);
     transform: translateX(-100%); /* moved its own width off-screen */
     visibility: hidden;           /* so Tab can't reach hidden buttons */
     transition: transform 0.2s ease, visibility 0.2s;
@@ -297,7 +464,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
     position: fixed;
     inset: 0;
     z-index: 15;
-    background: rgba(0, 0, 0, 0.35);
+    background: rgba(46, 38, 32, 0.35);
   }
 
   .edit-panel { width: 100%; border-left: none; }
