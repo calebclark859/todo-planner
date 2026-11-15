@@ -50,6 +50,7 @@ AIProject-planner/
 └── js/
     ├── storage.js    Save/load localStorage, data migration, export/import
     ├── state.js      The data in memory + operations (add, edit, delete, toggle…)
+    ├── dates.js      Pure due-date helpers: parsing, labels, sorting (Milestone 2)
     ├── score.js      Pure ranking functions (Milestone 4)
     ├── ui.js         Functions that draw the page from the data
     └── app.js        Startup + connecting clicks/keys to actions
@@ -76,11 +77,11 @@ The `version` number matters. Each milestone changes the data's shape, so `stora
 **Goal:** One working to-do list that remembers its contents.
 
 **Features**
-- [ ] Quick-add: type an item name and press Enter
-- [ ] Check an item off, and uncheck it
-- [ ] Completed items move to a collapsible "Completed" section
-- [ ] Click an item to open an edit panel: change name, add notes, delete
-- [ ] Auto-save to `localStorage` and reload on startup
+- [x] Quick-add: type an item name and press Enter
+- [x] Check an item off, and uncheck it
+- [x] Completed items move to a collapsible "Completed" section
+- [x] Click an item to open an edit panel: change name, add notes, delete
+- [x] Auto-save to `localStorage` and reload on startup
 
 **Files created:** `index.html`, `styles.css`, `js/storage.js`, `js/state.js`, `js/ui.js`, `js/app.js`
 
@@ -92,9 +93,9 @@ The `version` number matters. Each milestone changes the data's shape, so `stora
 **Concepts you'll learn:** DOM manipulation, event listeners, event delegation, `localStorage` + `JSON.stringify/parse`, separating *data* from *display*.
 
 **Done when**
-- [ ] Items can be added, checked, unchecked, edited, and deleted
-- [ ] Refreshing the page keeps everything
-- [ ] No errors in the browser DevTools console
+- [x] Items can be added, checked, unchecked, edited, and deleted
+- [x] Refreshing the page keeps everything
+- [x] No errors in the browser DevTools console
 
 ---
 
@@ -103,12 +104,12 @@ The `version` number matters. Each milestone changes the data's shape, so `stora
 **Goal:** Organize items into many lists and track when they're due.
 
 **Features**
-- [ ] Sidebar showing all lists; click one to view it
-- [ ] Create, rename, and delete lists (delete asks "Are you sure?")
-- [ ] Edit panel gains an optional **due date** and **due time**
-- [ ] Overdue dates are shown in red, and items due today are highlighted
-- [ ] Within a list, undone items are sorted by soonest due date (no date last)
-- [ ] Phone layout: the sidebar collapses behind a ☰ button
+- [x] Sidebar showing all lists; click one to view it
+- [x] Create, rename, and delete lists (delete asks "Are you sure?")
+- [x] Edit panel gains an optional **due date** and **due time**
+- [x] Overdue dates are shown in red, and items due today are highlighted
+- [x] Within a list, undone items are sorted by soonest due date (no date last)
+- [x] Phone layout: the sidebar collapses behind a ☰ button
 
 **Files changed:** all existing files (mostly `state.js`, `ui.js`, `styles.css`)
 
@@ -118,9 +119,9 @@ The `version` number matters. Each milestone changes the data's shape, so `stora
 **Concepts you'll learn:** relating data with IDs (`listId`), working with dates in JS, sorting with comparison functions, CSS media queries, data migration.
 
 **Done when**
-- [ ] Several lists work independently
-- [ ] Due dates display, flag overdue items, and sort correctly
-- [ ] Data saved by Milestone 1 loads correctly into "My List"
+- [x] Several lists work independently
+- [x] Due dates display, flag overdue items, and sort correctly
+- [x] Data saved by Milestone 1 loads correctly into "My List"
 
 ---
 
