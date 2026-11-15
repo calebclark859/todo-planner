@@ -6,8 +6,10 @@
   --muted: #6b7280;
   --border: #e3e5e8;
   --accent: #3b6fd8;
+  --accent-soft: #e8effc;
   --danger: #c93c3c;
   --radius: 8px;
+  --sidebar-width: 240px;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -16,8 +18,19 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
+/* ===== Page layout: CSS grid with named areas =====
+   ┌──────────── header ────────────┐
+   │ sidebar │        main          │
+   └─────────┴──────────────────────┘ */
 body {
   margin: 0;
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: var(--sidebar-width) 1fr;
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "header  header"
+    "sidebar main";
   font-family: var(--font);
   background: var(--bg);
   color: var(--text);
@@ -25,22 +38,114 @@ body {
 }
 
 button, input, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: 0.5; }
 
 /* ===== Header ===== */
 .app-header {
+  grid-area: header;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   padding: 0.75rem 1rem;
 }
 .app-header h1 { margin: 0; font-size: 1.25rem; }
 
+.menu-toggle {
+  display: none; /* shown on small screens only */
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 1.2rem;
+  line-height: 1;
+  padding: 0.35rem 0.6rem;
+}
+
+/* ===== Sidebar ===== */
+.sidebar {
+  grid-area: sidebar;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  padding: 1rem 0.75rem;
+  overflow-y: auto;
+}
+.sidebar-title {
+  margin: 0 0 0.5rem 0.5rem;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.list-nav { list-style: none; margin: 0 0 0.75rem; padding: 0; }
+
+.list-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.5rem;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.list-nav-item:hover { background: var(--bg); }
+.list-nav-item[aria-current="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.list-nav-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.list-nav-count { font-size: 0.8rem; color: var(--muted); }
+
+.new-list-form input {
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  background: transparent;
+}
+
+/* Backdrop behind the sidebar on phones */
+.backdrop { display: none; }
+
 /* ===== Main list view ===== */
 .app-main {
-  max-width: 640px;
-  margin: 0 auto;
+  grid-area: main;
   padding: 1.5rem 1rem 4rem;
+  min-width: 0; /* lets long text wrap instead of stretching the grid */
 }
-.list-title { margin: 0 0 1rem; }
+.list-view { max-width: 680px; margin: 0 auto; }
+
+.list-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.list-title { margin: 0; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rename-form { flex: 1; min-width: 0; }
+.rename-form input {
+  width: 100%;
+  font-size: 1.5rem;
+  font-weight: 700;
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+}
+.list-actions { display: flex; gap: 0.4rem; }
+.list-actions button {
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 0.85rem;
+}
+.list-actions .btn-danger-text { color: var(--danger); }
 
 .quick-add { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
 .quick-add input {
@@ -57,7 +162,6 @@ button, input, textarea { font: inherit; }
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
-  cursor: pointer;
 }
 /* Two classes (.edit-actions .btn-primary) outrank ".edit-actions button"
    (one class + one element), so the blue background wins. */
@@ -77,7 +181,7 @@ button, input, textarea { font: inherit; }
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
-.item-check { width: 1.1rem; height: 1.1rem; cursor: pointer; flex-shrink: 0; }
+.item-check { width: 1.1rem; height: 1.1rem; flex-shrink: 0; }
 
 /* The name is a <button> so it's keyboard-accessible; strip button styling */
 .item-name {
@@ -88,11 +192,26 @@ button, input, textarea { font: inherit; }
   border: none;
   padding: 0.2rem 0;
   color: inherit;
-  cursor: pointer;
   overflow-wrap: anywhere;
 }
 .item-name:hover { color: var(--accent); }
 .item-notes-flag { font-size: 0.85rem; opacity: 0.6; }
+
+/* Due date label */
+.item-due {
+  font-size: 0.8rem;
+  color: var(--muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.item-due.is-today {
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-weight: 600;
+}
+.item-due.is-overdue { color: var(--danger); font-weight: 600; }
 
 .item.is-done .item-name { text-decoration: line-through; color: var(--muted); }
 
@@ -113,6 +232,7 @@ button, input, textarea { font: inherit; }
   top: 0;
   right: 0;
   bottom: 0;
+  z-index: 30;
   width: min(380px, 100%);
   background: var(--surface);
   border-left: 1px solid var(--border);
@@ -130,8 +250,55 @@ button, input, textarea { font: inherit; }
   border-radius: var(--radius);
   resize: vertical;
 }
+.date-row { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.date-row input { flex: 1; min-width: 8rem; }
+.date-row button {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.field-hint { margin: 0; font-size: 0.8rem; color: var(--muted); }
+
 .edit-actions { display: flex; gap: 0.5rem; margin-top: 1rem; flex-wrap: wrap; }
 .edit-actions .btn-danger { margin-left: auto; color: var(--danger); border-color: var(--danger); }
 
 /* Visible keyboard focus everywhere */
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ===== Phones / narrow screens ===== */
+@media (max-width: 700px) {
+  body {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "header"
+      "main";
+  }
+
+  .menu-toggle { display: inline-block; }
+
+  /* Sidebar becomes a panel that slides in from the left */
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 20;
+    width: min(280px, 85%);
+    border-right: 1px solid var(--border);
+    transform: translateX(-100%); /* moved its own width off-screen */
+    visibility: hidden;           /* so Tab can't reach hidden buttons */
+    transition: transform 0.2s ease, visibility 0.2s;
+  }
+  body.sidebar-open .sidebar { transform: none; visibility: visible; }
+
+  body.sidebar-open .backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 15;
+    background: rgba(0, 0, 0, 0.35);
+  }
+
+  .edit-panel { width: 100%; border-left: none; }
+}

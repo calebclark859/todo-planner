@@ -2,10 +2,24 @@
 // No other file touches localStorage directly; they call these functions.
 
 const STORAGE_KEY = 'planner-data';
-const CURRENT_VERSION = 1;
+const CURRENT_VERSION = 2;
+
+// Unique IDs. randomUUID is built into modern browsers;
+// the fallback combines the time with a random number.
+function makeId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return Date.now().toString(36) + Math.random().toString(36).slice(2);
+}
+
+function makeList(name) {
+  return { id: makeId(), name, createdAt: Date.now() };
+}
 
 function emptyData() {
-  return { version: CURRENT_VERSION, items: [] };
+  const list = makeList('My List');
+  return { version: CURRENT_VERSION, activeListId: list.id, lists: [list], items: [] };
 }
 
 // Read saved data from the browser. Always returns a valid data object.
@@ -21,7 +35,9 @@ function loadData() {
   if (raw === null) return emptyData(); // first time the app is opened
 
   try {
-    return migrate(JSON.parse(raw));
+    const data = migrate(JSON.parse(raw));
+    saveData(data); // store the upgraded shape right away
+    return data;
   } catch (err) {
     // Saved text is corrupted. Keep a copy so it isn't lost, then start fresh.
     console.error('Saved data could not be read; a copy was kept under "' +
@@ -40,11 +56,33 @@ function saveData(data) {
   }
 }
 
-// Upgrade older saved data to the current shape.
-// Later milestones add steps here, e.g. "if (data.version === 1) { ...convert to v2... }".
+// Upgrade older saved data to the current shape, one version at a time.
+// Each "if" block converts version N into version N+1, so very old data
+// passes through every step in order.
 function migrate(data) {
   if (!data || typeof data !== 'object' || !Array.isArray(data.items)) {
     throw new Error('Saved data has an unexpected shape');
+  }
+
+  // v1 → v2: items had no lists or dates. Put them all in "My List".
+  if (data.version === 1) {
+    const list = makeList('My List');
+    data = {
+      version: 2,
+      activeListId: list.id,
+      lists: [list],
+      items: data.items.map(item => ({ ...item, listId: list.id, dueDate: null, dueTime: null })),
+    };
+  }
+
+  if (data.version !== CURRENT_VERSION || !Array.isArray(data.lists)) {
+    throw new Error('Unknown data version: ' + data.version);
+  }
+
+  // Repairs: there must be at least one list, and the active list must exist.
+  if (data.lists.length === 0) data.lists.push(makeList('My List'));
+  if (!data.lists.some(list => list.id === data.activeListId)) {
+    data.activeListId = data.lists[0].id;
   }
   return data;
 }
