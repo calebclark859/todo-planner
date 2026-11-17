@@ -44,7 +44,26 @@ const els = {
   editNotes: document.getElementById('edit-notes'),
   editCancel: document.getElementById('edit-cancel'),
   editDelete: document.getElementById('edit-delete'),
+  // Milestone 4
+  nextNav: document.getElementById('next-nav'),
+  nextCount: document.getElementById('next-count'),
+  nextGroups: document.getElementById('next-groups'),
+  listActions: document.getElementById('list-actions'),
+  exportButton: document.getElementById('export-button'),
+  importButton: document.getElementById('import-button'),
+  importFile: document.getElementById('import-file'),
+  editListLabel: document.getElementById('edit-list-label'),
+  scoreValue: document.getElementById('score-value'),
+  scoreHelpToggle: document.getElementById('score-help-toggle'),
+  scoreHelp: document.getElementById('score-help'),
+  scorePriority: document.getElementById('score-priority'),
+  scoreReason: document.getElementById('score-reason'),
+  scoreBonus: document.getElementById('score-bonus'),
+  scoreTotal: document.getElementById('score-total'),
 };
+
+// To-do next mixes every list, so it uses a neutral "ink" accent instead of a list color.
+const NEXT_ACCENT = '#2E2620';
 
 // ===== Theme =====
 
@@ -156,6 +175,33 @@ function renderSidebar(lists, activeId, items) {
   els.listNav.replaceChildren(...rows);
 }
 
+function renderNextNav(count, isActive) {
+  els.nextCount.textContent = count;
+  if (isActive) els.nextNav.setAttribute('aria-current', 'true');
+  else els.nextNav.removeAttribute('aria-current');
+}
+
+// ===== Switching between "To-do next" and a single list =====
+
+// Show only the pieces that belong to the current view.
+function setViewMode(mode) {
+  const isNext = mode === 'next';
+  els.listActions.hidden = isNext;       // no Rename / Style / Delete
+  els.quickAddForm.hidden = isNext;      // a new task needs a list to go in
+  els.listEmoji.hidden = isNext;
+  els.todoList.hidden = isNext;
+  els.nextGroups.hidden = !isNext;
+  if (isNext) els.completedSection.hidden = true;
+  els.searchInput.placeholder = isNext ? 'Search all lists' : 'Search';
+  els.searchInput.setAttribute('aria-label', isNext ? 'Search all lists' : 'Search this list');
+}
+
+function renderNextHeader(taskCount, listCount) {
+  const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+  els.listName.textContent = 'To-do next';
+  els.listCount.textContent = plural(taskCount, 'task') + ' from ' + plural(listCount, 'list');
+}
+
 // ===== List header =====
 
 function renderListHeader(list, canDelete, items) {
@@ -217,11 +263,20 @@ const NOTES_ICON =
   'stroke-width="2" stroke-linecap="round" aria-hidden="true">' +
   '<path d="M5 4h10l4 4v12H5z"></path><path d="M9 12h6M9 16h4"></path></svg>';
 
+// Same idea as NOTES_ICON: a fixed warning triangle, safe to insert with innerHTML.
+const WARNING_ICON =
+  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+  'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M12 3l9 16H3z"></path><path d="M12 10v4M12 17h.01"></path></svg>';
+
 // Build one <li> for an item. Uses textContent (not innerHTML) for user text,
 // so whatever the user typed is shown as text, never run as code.
-function createItemElement(item, now, isEditing) {
+// `list` is optional: when given (To-do next), the row shows which list it's from.
+function createItemElement(item, now, isEditing, list) {
+  const status = dueStatus(item, now); // 'overdue', 'today', or null
   const li = document.createElement('li');
-  li.className = 'item' + (item.done ? ' is-done' : '') + (isEditing ? ' is-editing' : '');
+  li.className = 'item' + (item.done ? ' is-done' : '') +
+    (status === 'overdue' ? ' is-overdue' : '') + (isEditing ? ' is-editing' : '');
   li.dataset.id = item.id; // lets event handlers know which item was clicked
 
   const checkbox = document.createElement('input');
@@ -229,13 +284,21 @@ function createItemElement(item, now, isEditing) {
   checkbox.className = 'item-check';
   checkbox.checked = item.done;
   checkbox.setAttribute('aria-label', (item.done ? 'Mark not done: ' : 'Mark done: ') + item.name);
+  li.append(checkbox);
+
+  if (status === 'overdue') {
+    const mark = document.createElement('span');
+    mark.className = 'overdue-mark';
+    mark.title = 'Overdue';
+    mark.innerHTML = WARNING_ICON;
+    li.append(mark);
+  }
 
   const nameButton = document.createElement('button');
   nameButton.type = 'button';
   nameButton.className = 'item-name';
   nameButton.textContent = item.name;
-
-  li.append(checkbox, nameButton);
+  li.append(nameButton);
 
   if (item.notes.trim()) {
     const flag = document.createElement('button');
@@ -246,10 +309,22 @@ function createItemElement(item, now, isEditing) {
     li.append(flag);
   }
 
+  if (list) {
+    const tag = document.createElement('span');
+    tag.className = 'item-list-tag';
+    const bar = document.createElement('span');
+    bar.className = 'item-list-bar';
+    bar.style.background = list.color;
+    const name = document.createElement('span');
+    name.className = 'item-list-tag-name';
+    name.textContent = list.name;
+    tag.append(bar, list.emoji + ' ', name);
+    li.append(tag);
+  }
+
   const dueLabel = formatDue(item, now);
   if (dueLabel) {
     const due = document.createElement('span');
-    const status = dueStatus(item, now); // 'overdue', 'today', or null
     due.className = 'item-due' + (status ? ' is-' + status : '');
     due.textContent = status === 'overdue' ? 'Overdue · ' + dueLabel : dueLabel;
     li.append(due);
@@ -276,7 +351,7 @@ function matchesSearch(item, query) {
 // Redraw both item lists from scratch.
 function renderItems(items, now, editingId, query) {
   const shown = items.filter(item => matchesSearch(item, query));
-  const todo = shown.filter(item => !item.done).sort(compareByPriority); // priority, then due date
+  const todo = shown.filter(item => !item.done).sort((a, b) => compareByScore(a, b, now)); // most urgent first
   const done = shown
     .filter(item => item.done)
     .sort((a, b) => b.doneAt - a.doneAt);                               // most recently finished first
@@ -298,6 +373,50 @@ function renderItems(items, now, editingId, query) {
   els.completedSection.hidden = done.length === 0;
 }
 
+// To-do next: sort every urgent task by score, then drop each into its
+// urgency group. Groups with no tasks are skipped.
+function renderNextView(items, lists, now, editingId, query) {
+  const listById = new Map(lists.map(list => [list.id, list]));
+  const shown = items
+    .filter(item => matchesSearch(item, query))
+    .sort((a, b) => compareByScore(a, b, now));
+
+  const sections = URGENCY_GROUPS.map(group => {
+    const groupItems = shown.filter(item => urgencyGroup(item, now).key === group.key);
+    if (groupItems.length === 0) return null;
+
+    const section = document.createElement('section');
+    section.className = 'urgency-group' + (group.key === 'overdue' ? ' is-overdue' : '');
+
+    const title = document.createElement('h3');
+    title.className = 'urgency-title';
+    const label = document.createElement('span');
+    label.textContent = group.label;
+    const count = document.createElement('span');
+    count.className = 'urgency-count';
+    count.textContent = groupItems.length;
+    title.append(label, count);
+
+    const ul = document.createElement('ul');
+    ul.className = 'item-list';
+    ul.append(...groupItems.map(item =>
+      createItemElement(item, now, item.id === editingId, listById.get(item.listId))));
+
+    section.append(title, ul);
+    return section;
+  }).filter(Boolean); // drop the empty groups (the nulls)
+
+  els.nextGroups.replaceChildren(...sections);
+
+  els.emptyMessage.hidden = shown.length > 0;
+  els.emptyMessage.textContent = query.trim()
+    ? 'No tasks match "' + query.trim() + '".'
+    : 'Nothing urgent right now. Tasks show up here once they have a priority or a due date.';
+
+  // Header subtitle counts what's actually on screen
+  renderNextHeader(shown.length, new Set(shown.map(item => item.listId)).size);
+}
+
 // ===== Notes Box =====
 function openNotesBox(item, rect) {
   els.notesBox.style.top = `${rect.bottom + 5 + window.scrollY}px`;
@@ -316,8 +435,10 @@ function isNotesBoxOpen() {
 
 // ===== Edit panel =====
 
-function openEditPanel(item) {
+// `list` is the task's list, shown as "in 📚 School".
+function openEditPanel(item, list) {
   els.editPanel.dataset.id = item.id;
+  els.editListLabel.textContent = list ? 'in ' + list.emoji + ' ' + list.name : '';
   els.editName.value = item.name;
   els.editPriority.value = item.priority;
   els.editDate.value = item.dueDate || '';
@@ -325,8 +446,36 @@ function openEditPanel(item) {
   els.editNotes.value = item.notes;
   syncPriorityChip();
   syncTimeField();
+  setScoreHelpOpen(false); // the explanation starts closed every time
+  syncScore();
   els.editPanel.hidden = false;
   els.editName.focus();
+}
+
+// Recalculate the score from what's currently in the form (not what's saved),
+// so it updates live as you drag the slider or change the date.
+function syncScore() {
+  const dueDate = els.editDate.value || null;
+  const draft = {
+    priority: Number(els.editPriority.value),
+    dueDate,
+    dueTime: dueDate ? (els.editTime.value || null) : null,
+    done: false,
+  };
+  const now = Date.now();
+  const bonus = dateBonus(draft, now);
+  const total = score(draft, now);
+  els.scoreValue.textContent = total;
+  els.scoreValue.setAttribute('aria-label', 'Urgency score ' + total + ' out of ' + MAX_SCORE);
+  els.scorePriority.textContent = draft.priority;
+  els.scoreReason.textContent = scoreReason(draft, now);
+  els.scoreBonus.textContent = '+' + bonus;
+  els.scoreTotal.textContent = total;
+}
+
+function setScoreHelpOpen(open) {
+  els.scoreHelp.hidden = !open;
+  els.scoreHelpToggle.setAttribute('aria-expanded', String(open));
 }
 
 function closeEditPanel() {

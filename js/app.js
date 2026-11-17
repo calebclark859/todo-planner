@@ -3,19 +3,43 @@
 
 // Temporary screen state: NOT saved, because it isn't the user's data.
 const uiState = {
+  view: 'next',   // 'next' = To-do next (opens by default), 'list' = the active list
   search: '',
   newListStyle: { emoji: DEFAULT_EMOJI, color: nextListColor() },
 };
 
 function render() {
   const now = Date.now();
-  const active = getActiveList();
-  const items = getItemsForList(active.id);
-  applyAccent(active.color);                     // the open list's color themes the page
+  const lists = getLists();
+  const nextItems = getNextItems(now);
   renderToday(now);
-  renderSidebar(getLists(), active.id, appData.items);
-  renderListHeader(active, getLists().length > 1, items);
-  renderItems(items, now, getEditingId(), uiState.search);
+  renderNextNav(nextItems.length, uiState.view === 'next');
+  setViewMode(uiState.view);
+
+  if (uiState.view === 'next') {
+    applyAccent(NEXT_ACCENT);                    // neutral ink: To-do next mixes every list
+    renderSidebar(lists, null, appData.items);   // null = no list is selected
+    // Not searching: only urgent tasks. Searching: every unfinished task, so the
+    // search really covers all lists (non-urgent matches land in "Later / no date").
+    const pool = uiState.search.trim() ? getUnfinishedItems() : nextItems;
+    renderNextView(pool, lists, now, getEditingId(), uiState.search);
+  } else {
+    const active = getActiveList();
+    const items = getItemsForList(active.id);
+    applyAccent(active.color);                   // the open list's color themes the page
+    renderSidebar(lists, active.id, appData.items);
+    renderListHeader(active, lists.length > 1, items);
+    renderItems(items, now, getEditingId(), uiState.search);
+  }
+}
+
+// Close anything that belongs to the current view before switching views.
+function resetPanels() {
+  closeEditPanel();
+  closeStylePanel();
+  closeNotesBox();
+  endRename();
+  clearSearch();
 }
 
 // Which item does this click/change belong to? (via the <li data-id="...">)
@@ -34,15 +58,20 @@ function clearSearch() {
   uiState.search = '';
 }
 
-// ===== Sidebar: switching lists =====
+// ===== Sidebar: switching views =====
+
+els.nextNav.addEventListener('click', () => {
+  resetPanels();
+  uiState.view = 'next';
+  setSidebarOpen(false);
+  render();
+});
 
 els.listNav.addEventListener('click', event => {
   const button = event.target.closest('.list-nav-item');
   if (!button) return;
-  closeEditPanel();
-  closeStylePanel();
-  endRename();
-  clearSearch();
+  resetPanels();
+  uiState.view = 'list';
   setActiveList(button.dataset.listId);
   setSidebarOpen(false); // on phones, close the menu after picking a list
   render();
@@ -72,9 +101,8 @@ els.newListForm.addEventListener('submit', event => {
   els.newListExtras.hidden = true;
   uiState.newListStyle = { emoji: DEFAULT_EMOJI, color: nextListColor() }; // fresh suggestion
   markPicked(els.newListPicker, uiState.newListStyle);
-  closeEditPanel();
-  closeStylePanel();
-  clearSearch();
+  resetPanels();
+  uiState.view = 'list'; // show the new (empty) list
   setSidebarOpen(false);
   render();
   els.quickAddInput.focus();
@@ -164,18 +192,26 @@ els.listView.addEventListener('click', event => {
     openNotesBox(item, notesFlag.getBoundingClientRect());
     return;
   }
-  openEditPanel(item);
+  openEditPanel(item, findList(item.listId));
   render(); // highlight the task being edited
 });
 
 // ===== Edit panel =====
 
-els.editPriority.addEventListener('input', syncPriorityChip);
-els.editDate.addEventListener('input', syncTimeField);
+// Any change to priority or due date updates the live score.
+els.editPriority.addEventListener('input', () => { syncPriorityChip(); syncScore(); });
+els.editDate.addEventListener('input', () => { syncTimeField(); syncScore(); });
+els.editTime.addEventListener('input', syncScore);
 
 els.editClearDate.addEventListener('click', () => {
   els.editDate.value = '';
   syncTimeField();
+  syncScore();
+});
+
+// The "?" button shows/hides the score explanation.
+els.scoreHelpToggle.addEventListener('click', () => {
+  setScoreHelpOpen(els.scoreHelp.hidden);
 });
 
 els.editForm.addEventListener('submit', event => {
@@ -206,6 +242,57 @@ els.editDelete.addEventListener('click', () => {
   if (!confirm('Delete "' + item.name + '"? This can\'t be undone.')) return;
   deleteItem(item.id);
   closePanel();
+});
+
+// ===== Backup: export and import =====
+
+// Export: build the file in memory (a Blob), give it a temporary URL,
+// and "click" a hidden download link pointing at it.
+els.exportButton.addEventListener('click', () => {
+  const now = Date.now();
+  const blob = new Blob([makeBackup(appData, now)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'planner-backup-' + dateString(now) + '.json';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000); // free the memory once the download has started
+});
+
+// Import: the visible button opens the hidden file picker.
+els.importButton.addEventListener('click', () => els.importFile.click());
+
+els.importFile.addEventListener('change', async () => {
+  const file = els.importFile.files[0];
+  els.importFile.value = ''; // so choosing the same file again still fires "change"
+  if (!file) return;
+
+  if (file.size > 5 * 1024 * 1024) {
+    alert("That file is too large to be a Planner backup.");
+    return;
+  }
+
+  let data;
+  try {
+    data = parseBackup(await file.text()); // checks everything BEFORE we change anything
+  } catch (err) {
+    alert('Import failed. ' + err.message + ' Your current lists were not changed.');
+    return;
+  }
+
+  const summary = data.lists.length + ' list' + (data.lists.length === 1 ? '' : 's') + ' and ' +
+    data.items.length + ' task' + (data.items.length === 1 ? '' : 's');
+  if (!confirm('Replace ALL your current lists and tasks with this backup (' + summary + ')? ' +
+               "This can't be undone. Tip: export first if you want to keep what you have now.")) return;
+
+  replaceAllData(data);
+  resetPanels();
+  uiState.view = 'next';
+  uiState.newListStyle = { emoji: DEFAULT_EMOJI, color: nextListColor() };
+  markPicked(els.newListPicker, uiState.newListStyle);
+  render();
 });
 
 // ===== Mobile menu =====
@@ -239,8 +326,7 @@ document.addEventListener('click', (event) => {
 buildPicker(els.newListPicker);
 buildPicker(els.stylePicker);
 markPicked(els.newListPicker, uiState.newListStyle);
-render();
-els.quickAddInput.focus();
+render(); // opens on To-do next
 
 // Re-draw every minute so "Today" / "Overdue" labels stay correct while the page is open.
 setInterval(render, 60 * 1000);

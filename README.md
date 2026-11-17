@@ -19,6 +19,6 @@ The app is built in four milestones. Each is developed on its own branch (`miles
 | 1 | Basic single-list to-do planner | ✅ Built |
 | 2 | Multiple lists + due dates | ✅ Built |
 | 3 | Priority + list colors/emoji | ✅ Built |
-| 4 | Combined ranking + Data export/import | Planned |
+| 4 | Combined ranking + Data export/import | ✅ Built |
 
 See [ROADMAP.md](ROADMAP.md) for the full plan.
