@@ -153,9 +153,17 @@ els.listView.addEventListener('change', event => {
 });
 
 els.listView.addEventListener('click', event => {
-  if (!event.target.closest('.item-name')) return;
+  const itemName = event.target.closest('.item-name');
+  const notesFlag = event.target.closest('.item-notes-flag');
+  if (!itemName && !notesFlag) return;
+
   const item = findItem(itemIdFromEvent(event));
   if (!item) return;
+
+  if (notesFlag && !isEditPanelOpen()) {
+    openNotesBox(item, notesFlag.getBoundingClientRect());
+    return;
+  }
   openEditPanel(item);
   render(); // highlight the task being edited
 });
@@ -212,9 +220,18 @@ els.backdrop.addEventListener('click', () => setSidebarOpen(false));
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return;
   if (isRenaming()) endRename();
+  else if (isNotesBoxOpen()) closeNotesBox();
   else if (isStylePanelOpen()) closeStylePanel();
-  else if (!els.editPanel.hidden) closePanel();
+  else if (isEditPanelOpen()) closePanel();
   else setSidebarOpen(false);
+});
+
+// Checks if white space is clicked anywhere on the page
+
+document.addEventListener('click', (event) => {
+  if (!event.target.closest('.item-notes-flag') && !event.target.closest('.notes-box')) {
+    closeNotesBox();
+  }
 });
 
 // ===== Start the app =====
