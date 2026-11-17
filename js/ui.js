@@ -27,6 +27,7 @@ const els = {
   quickAddForm: document.getElementById('quick-add'),
   quickAddInput: document.getElementById('quick-add-input'),
   searchInput: document.getElementById('search-input'),
+  notesBox: document.getElementById('notes-box'),
   todoList: document.getElementById('todo-list'),
   doneList: document.getElementById('done-list'),
   emptyMessage: document.getElementById('empty-message'),
@@ -237,7 +238,8 @@ function createItemElement(item, now, isEditing) {
   li.append(checkbox, nameButton);
 
   if (item.notes.trim()) {
-    const flag = document.createElement('span');
+    const flag = document.createElement('button');
+    flag.type = 'button';
     flag.className = 'item-notes-flag';
     flag.title = 'Has notes';
     flag.innerHTML = NOTES_ICON;
@@ -296,6 +298,22 @@ function renderItems(items, now, editingId, query) {
   els.completedSection.hidden = done.length === 0;
 }
 
+// ===== Notes Box =====
+function openNotesBox(item, rect) {
+  els.notesBox.style.top = `${rect.bottom + 5 + window.scrollY}px`;
+  els.notesBox.style.left = `${Math.min(Math.max(8, rect.left - 125), window.innerWidth - 258) + window.scrollX}px`;
+  els.notesBox.textContent = item.notes;
+  els.notesBox.hidden = false;
+}
+
+function closeNotesBox() {
+  els.notesBox.hidden = true;
+}
+
+function isNotesBoxOpen() {
+  return !els.notesBox.hidden;
+}
+
 // ===== Edit panel =====
 
 function openEditPanel(item) {
@@ -314,6 +332,10 @@ function openEditPanel(item) {
 function closeEditPanel() {
   els.editPanel.hidden = true;
   delete els.editPanel.dataset.id;
+}
+
+function isEditPanelOpen() {
+  return !els.editPanel.hidden;
 }
 
 // Which item is the edit panel showing? (null if closed)
