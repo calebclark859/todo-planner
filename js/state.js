@@ -113,13 +113,25 @@ function updateItem(id, changes) {
   saveData(appData);
 }
 
-// Multi-key sort: highest priority first; when priorities tie,
-// fall back to the due-date order (soonest first, no date last).
-// compareByDue lives in dates.js; it's only *called* once the page has
-// loaded every script, so it doesn't matter that dates.js loads after this file.
-function compareByPriority(a, b) {
-  if (a.priority !== b.priority) return b.priority - a.priority;
-  return compareByDue(a, b);
+// Every unfinished task, from every list, that has a score above 0
+// (a priority and/or an upcoming due date). Movies with no date or
+// priority stay out. score() lives in score.js; it's only *called* after
+// every script has loaded, so the load order doesn't matter here.
+function getNextItems(now) {
+  return appData.items.filter(item => !item.done && score(item, now) > 0);
+}
+
+// Every unfinished task from every list, urgent or not (used when searching To-do next,
+// so "Search all lists" really finds a movie with no date or priority).
+function getUnfinishedItems() {
+  return appData.items.filter(item => !item.done);
+}
+
+// Swap in a whole new data set (used by Import). The caller must pass
+// data that already went through migrate(), so it's known to be valid.
+function replaceAllData(data) {
+  appData = data;
+  saveData(appData);
 }
 
 function toggleDone(id) {

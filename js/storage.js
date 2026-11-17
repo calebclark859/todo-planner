@@ -117,15 +117,60 @@ function migrate(data) {
     throw new Error('Unknown data version: ' + data.version);
   }
 
-  // Repairs: never trust stored data blindly, even data this app wrote.
+  // Repairs: never trust stored data blindly, even data this app wrote
+  // (and especially an imported file, which could contain anything).
+  data.lists = data.lists.filter(list => list && typeof list.id === 'string');
   if (data.lists.length === 0) data.lists.push(makeList('My List'));
   data.lists.forEach(list => {
+    if (typeof list.name !== 'string' || !list.name.trim()) list.name = 'Untitled list';
     if (typeof list.emoji !== 'string' || !list.emoji) list.emoji = DEFAULT_EMOJI;
     if (!isValidColor(list.color)) list.color = LIST_COLORS[0].value;
+    if (typeof list.createdAt !== 'number') list.createdAt = Date.now();
   });
-  data.items.forEach(item => { item.priority = cleanPriority(item.priority); });
-  if (!data.lists.some(list => list.id === data.activeListId)) {
-    data.activeListId = data.lists[0].id;
-  }
+
+  const listIds = new Set(data.lists.map(list => list.id));
+  data.items = data.items.filter(item =>
+    item && typeof item.id === 'string' && typeof item.name === 'string' && listIds.has(item.listId));
+  data.items.forEach(item => {
+    if (typeof item.notes !== 'string') item.notes = '';
+    item.priority = cleanPriority(item.priority);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(item.dueDate)) item.dueDate = null;
+    if (!item.dueDate || !/^\d{2}:\d{2}$/.test(item.dueTime)) item.dueTime = null;
+    item.done = item.done === true;
+    if (!item.done || typeof item.doneAt !== 'number') item.doneAt = item.done ? Date.now() : null;
+    if (typeof item.createdAt !== 'number') item.createdAt = Date.now();
+  });
+
+  if (!listIds.has(data.activeListId)) data.activeListId = data.lists[0].id;
   return data;
+}
+
+// ===== Backup files (export / import) =====
+
+const BACKUP_APP_ID = 'todo-planner';
+
+// The text that goes into a downloaded backup file.
+// The "app" field is a fingerprint, so import can tell our files from any other JSON.
+function makeBackup(data, now) {
+  return JSON.stringify({ app: BACKUP_APP_ID, exportedAt: new Date(now).toISOString(), data }, null, 2);
+}
+
+// Turn a backup file's text back into app data. Throws an Error with a
+// friendly message if the file isn't a valid Planner backup. Nothing is
+// changed here; the caller decides whether to use the result.
+function parseBackup(text) {
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch (_) {
+    throw new Error("This file isn't a Planner backup (it isn't valid JSON).");
+  }
+  if (!parsed || parsed.app !== BACKUP_APP_ID || !parsed.data) {
+    throw new Error("This file isn't a Planner backup.");
+  }
+  try {
+    return migrate(parsed.data); // same checks and upgrades as normal loading
+  } catch (_) {
+    throw new Error('This backup is damaged or from a newer version of the app.');
+  }
 }

@@ -120,6 +120,8 @@ input[type="range"] { accent-color: var(--accent); }
 /* ===== Sidebar ===== */
 .sidebar {
   grid-area: sidebar;
+  display: flex;            /* a column, so the Backup footer can sit at the bottom */
+  flex-direction: column;
   padding: 24px 16px;
   border-right: 1px solid var(--line);
   background: var(--paper);
@@ -161,6 +163,10 @@ input[type="range"] { accent-color: var(--accent); }
 }
 .list-nav-item[aria-current="true"] .list-nav-bar { visibility: hidden; }
 
+/* "To-do next" entry above the lists */
+.next-nav { margin-bottom: 18px; min-height: 46px; }
+.next-nav-icon { flex-shrink: 0; }
+
 .new-list-form { display: flex; flex-direction: column; gap: 10px; }
 .new-list-form input {
   width: 100%;
@@ -170,6 +176,31 @@ input[type="range"] { accent-color: var(--accent); }
   background: transparent;
 }
 .new-list-extras { display: flex; flex-direction: column; gap: 10px; }
+.new-list-form { margin-bottom: 24px; }
+
+/* Backup footer: margin-top:auto soaks up the leftover space, pushing it to the bottom */
+.backup {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.backup-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: left;
+}
+.backup-button:hover { background: rgba(46, 38, 32, 0.05); color: var(--text); }
 
 /* Emoji + color picker (used in the New list form and the Style panel) */
 .style-picker { display: flex; flex-direction: column; gap: 10px; }
@@ -328,12 +359,46 @@ input[type="range"] { accent-color: var(--accent); }
 .item-notes-flag:hover {opacity: 80%; cursor: pointer;}
 
 /* The task open in the edit panel */
+/* Overdue tasks: faint red tint + warning mark. Placed BEFORE .is-editing so
+   that, at equal specificity, the "being edited" style wins. */
+.item.is-overdue { background: rgba(163, 50, 31, 0.06); border-radius: var(--radius); }
+.overdue-mark { display: inline-flex; color: var(--danger); flex-shrink: 0; }
+
 .item.is-editing {
   background: var(--accent-soft);
   box-shadow: inset 0 0 0 1.5px var(--accent);
   border-radius: var(--radius);
 }
 .item.is-editing .item-name { font-weight: 600; }
+
+/* Which list a task belongs to (shown in To-do next) */
+.item-list-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.item-list-bar { width: 3px; height: 14px; border-radius: 2px; }
+
+/* To-do next: urgency groups */
+.next-groups { display: flex; flex-direction: column; gap: 10px; }
+.urgency-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.urgency-title::after { content: ""; flex: 1; height: 1px; background: var(--line); } /* the rule line */
+.urgency-count { font-weight: 400; }
+.urgency-group.is-overdue .urgency-title { color: var(--danger); }
 
 /* Due date label */
 .item-due { font-size: 13px; color: var(--muted); white-space: nowrap; flex-shrink: 0; }
@@ -429,6 +494,57 @@ input[type="range"] { accent-color: var(--accent); }
 }
 .field-hint { margin: 0; font-size: 12px; color: var(--muted); }
 
+.edit-list-label { margin: 0 0 4px; font-size: 13px; color: var(--muted); }
+
+/* Urgency score box */
+.score-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.score-row { display: flex; align-items: center; gap: 10px; }
+.score-label { font-size: 13px; font-weight: 600; }
+.score-help-toggle {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+.score-value {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 600;
+}
+.score-help {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line-dashed);
+  font-size: 13px;
+}
+.score-line { display: flex; justify-content: space-between; gap: 12px; }
+.score-total { font-weight: 600; padding-top: 4px; border-top: 1px solid var(--line); }
+.score-legend { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+
 .edit-actions { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
 .edit-actions #edit-cancel {
   min-height: 44px;
@@ -482,4 +598,7 @@ input[type="range"] { accent-color: var(--accent); }
   }
 
   .edit-panel { width: 100%; border-left: none; }
+
+  /* Narrow rows: show only the list's emoji + bar, not its name */
+  .item-list-tag-name { display: none; }
 }
