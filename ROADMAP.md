@@ -168,18 +168,27 @@ The `version` number matters. Each milestone changes the data's shape, so `stora
 **Goal:** One screen that tells you what to work on next, across all lists.
 
 **🎨 Design phase (before any Milestone 4 code)**
-- [ ] Short design interview focused on the new pieces: the To-do next view, score badges, overdue/urgent emphasis, export/import controls
-- [ ] Build **3 distinct mockups** of those pieces, consistent with the style chosen in Milestone 3
-- [ ] You pick one before coding begins
+- [x] Short design interview focused on the new pieces: the To-do next view, score badges, overdue/urgent emphasis, export/import controls
+- [x] Build **3 distinct mockups** of those pieces, consistent with the style chosen in Milestone 3
+- [x] You pick one before coding begins
+
+**Chosen design: "F · Ink"** (plus G's target icon and H's "Backup" heading)
+- To-do next uses a neutral **ink** accent (lists keep their own colors), with a target icon in the sidebar
+- Tasks are **grouped by urgency**, matching the score table: Overdue · Next 24 hours · Next 3 days · This week · Later / no date
+- Rows keep showing **priority + due date** (no score on rows), plus the task's list emoji, name, and color bar
+- **Overdue** rows get a faint red tint and a ⚠ mark (medium emphasis)
+- The **score appears only in the edit panel**, with a **?** button that toggles an explanation; it updates live while editing
+- **Backup** heading with Export / Import buttons in the sidebar footer
+- Header subtitle: "N tasks from N lists"
 
 **Features**
-- [ ] `js/score.js` with pure functions: `dateBonus(item, now)`, `score(item, now)`, `compareItems(a, b)`
-- [ ] Every item shows a **score badge**, and list views sort by score
-- [ ] **To-do next** at the top of the sidebar, opened by default: all undone items with score > 0 from every list, sorted by score, each tagged with its list's emoji and color
-- [ ] Search works across all lists in To-do next
-- [ ] **Export** downloads `planner-backup-YYYY-MM-DD.json`
-- [ ] **Import** reads a backup file, checks it's valid, asks for confirmation, then replaces the data
-- [ ] Final polish: empty-state messages, keyboard focus styles, small visual touches
+- [x] `js/score.js` with pure functions: `dateBonus(item, now)`, `score(item, now)`, `compareByScore(a, b, now)`, `urgencyGroup(item, now)`
+- [x] The edit panel shows the **urgency score** with a "?" explanation; list views sort by score
+- [x] **To-do next** at the top of the sidebar, opened by default: all undone items with score > 0 from every list, grouped by urgency and sorted by score, each tagged with its list's emoji and color
+- [x] Search works across all lists in To-do next
+- [x] **Export** downloads `planner-backup-YYYY-MM-DD.json`
+- [x] **Import** reads a backup file, checks it's valid, asks for confirmation, then replaces the data
+- [x] Final polish: empty-state messages, keyboard focus styles, small visual touches
 
 **Files created/changed:** new `js/score.js`, plus `ui.js`, `app.js`, `storage.js`, `index.html`, `styles.css`
 
@@ -188,11 +197,11 @@ The `version` number matters. Each milestone changes the data's shape, so `stora
 **Concepts you'll learn:** pure functions (and why they're easy to test), weighted scoring, combining data from multiple sources, file download/upload with `Blob` and `FileReader`, validating untrusted input.
 
 **Done when**
-- [ ] Ordering matches the score table (test by calling `score(...)` in the DevTools console)
-- [ ] Items with score 0 do not appear in To-do next but do appear in their list
-- [ ] Export → delete a list → import restores everything
-- [ ] Importing a non-backup file shows an error and changes nothing
-- [ ] Works at phone width (DevTools device mode)
+- [x] Ordering matches the score table (test by calling `score(...)` in the DevTools console)
+- [x] Items with score 0 do not appear in To-do next but do appear in their list
+- [x] Export → delete a list → import restores everything
+- [x] Importing a non-backup file shows an error and changes nothing
+- [x] Works at phone width (DevTools device mode)
 
 ---
 
