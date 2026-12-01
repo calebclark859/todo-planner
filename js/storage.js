@@ -1,18 +1,23 @@
 // storage.js: everything about saving and loading data.
 // No other file touches localStorage directly; they call these functions.
+// (One exception: theme.js saves the light/dark preference itself, because it
+// has to run in <head>, before this file has loaded.)
 
 const STORAGE_KEY = 'planner-data';
-const CURRENT_VERSION = 3;
+const CURRENT_VERSION = 4;
 
-// List colors. Each is dark enough for white button text to stay readable
+// List colors. `value` is what's saved; it's dark enough for white button text
 // (contrast ratio of at least 4.5:1), since the open list's color themes the buttons.
+// `dark` is the same hue lightened for dark mode, where it's used instead: light
+// enough to read as text on the dark page, and for dark text on dark-mode buttons
+// (every pair checked at 7:1 or better).
 const LIST_COLORS = [
-  { name: 'Terracotta', value: '#A84A28' },
-  { name: 'Olive',      value: '#5E6B2E' },
-  { name: 'Ochre',      value: '#8A6418' },
-  { name: 'Slate blue', value: '#4F6F82' },
-  { name: 'Plum',       value: '#7E4E6E' },
-  { name: 'Pine',       value: '#2F6B5E' },
+  { name: 'Terracotta', value: '#A84A28', dark: '#E39272' },
+  { name: 'Olive',      value: '#5E6B2E', dark: '#B3C27A' },
+  { name: 'Ochre',      value: '#8A6418', dark: '#DDB065' },
+  { name: 'Slate blue', value: '#4F6F82', dark: '#93B8CE' },
+  { name: 'Plum',       value: '#7E4E6E', dark: '#CFA0C0' },
+  { name: 'Pine',       value: '#2F6B5E', dark: '#7CC4B0' },
 ];
 const LIST_EMOJIS = ['📋', '📚', '🏠', '🎬', '🌍', '🛒', '💪', '🎵', '✈️', '🍳', '💼', '🎮'];
 const DEFAULT_EMOJI = LIST_EMOJIS[0];
@@ -31,6 +36,17 @@ function isValidColor(color) {
   return typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
 }
 
+// Due dates are "YYYY-MM-DD" (exactly 4 year digits) and times "HH:MM", the
+// formats <input type="date"> and <input type="time"> produce. Anything else
+// becomes null. (The date inputs also have max="9999-12-31", which stops the
+// browser accepting a 5- or 6-digit year in the first place.)
+function cleanDate(value) {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+}
+function cleanTime(value) {
+  return typeof value === 'string' && /^\d{2}:\d{2}$/.test(value) ? value : null;
+}
+
 // Priority must be a whole number from 0 (none) to 10 (most important).
 function cleanPriority(value) {
   const n = Math.round(Number(value));
@@ -41,9 +57,15 @@ function makeList(name, emoji = DEFAULT_EMOJI, color = LIST_COLORS[0].value) {
   return { id: makeId(), name, emoji, color, createdAt: Date.now() };
 }
 
+function makeGroup(name) {
+  return { id: makeId(), name, listIds: [], createdAt: Date.now() };
+}
+
+// `order` is the sidebar's top level: loose list ids and group ids, mixed, in display order.
+// Lists inside a group are in that group's `listIds` instead. Every list is in exactly ONE place.
 function emptyData() {
   const list = makeList('My List');
-  return { version: CURRENT_VERSION, activeListId: list.id, lists: [list], items: [] };
+  return { version: CURRENT_VERSION, activeListId: list.id, lists: [list], groups: [], order: [list.id], items: [] };
 }
 
 // Read saved data from the browser. Always returns a valid data object.
@@ -113,6 +135,18 @@ function migrate(data) {
     };
   }
 
+  // v3 → v4: list groups. No groups yet, and every list is loose, in the order it was created
+  // (the same order the sidebar already showed), so nothing moves after the upgrade.
+  if (data.version === 3) {
+    const lists = Array.isArray(data.lists) ? data.lists : [];
+    data = {
+      ...data,
+      version: 4,
+      groups: [],
+      order: lists.filter(list => list && typeof list.id === 'string').map(list => list.id),
+    };
+  }
+
   if (data.version !== CURRENT_VERSION || !Array.isArray(data.lists)) {
     throw new Error('Unknown data version: ' + data.version);
   }
@@ -134,15 +168,52 @@ function migrate(data) {
   data.items.forEach(item => {
     if (typeof item.notes !== 'string') item.notes = '';
     item.priority = cleanPriority(item.priority);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(item.dueDate)) item.dueDate = null;
-    if (!item.dueDate || !/^\d{2}:\d{2}$/.test(item.dueTime)) item.dueTime = null;
+    item.dueDate = cleanDate(item.dueDate);
+    item.dueTime = item.dueDate ? cleanTime(item.dueTime) : null; // a time needs a date
     item.done = item.done === true;
     if (!item.done || typeof item.doneAt !== 'number') item.doneAt = item.done ? Date.now() : null;
     if (typeof item.createdAt !== 'number') item.createdAt = Date.now();
   });
 
+  repairSidebar(data, listIds);
+
   if (!listIds.has(data.activeListId)) data.activeListId = data.lists[0].id;
   return data;
+}
+
+// Make groups + order obey the rule "every list is in exactly one place".
+// Bad entries are dropped, duplicates are removed, and any list that ended up
+// nowhere is added to the end of the sidebar, so a list can never go missing.
+function repairSidebar(data, listIds) {
+  const placed = new Set();   // lists already found inside a group
+  const groupIds = new Set();
+
+  data.groups = (Array.isArray(data.groups) ? data.groups : []).filter(group => {
+    const ok = group && typeof group.id === 'string' && !groupIds.has(group.id) && !listIds.has(group.id);
+    if (ok) groupIds.add(group.id);
+    return ok;
+  });
+  data.groups.forEach(group => {
+    if (typeof group.name !== 'string' || !group.name.trim()) group.name = 'Untitled group';
+    if (typeof group.createdAt !== 'number') group.createdAt = Date.now();
+    const ids = Array.isArray(group.listIds) ? group.listIds : [];
+    group.listIds = ids.filter(id => {
+      const ok = listIds.has(id) && !placed.has(id); // a list can only be in one group
+      if (ok) placed.add(id);
+      return ok;
+    });
+  });
+
+  const seen = new Set();     // ids already in the top-level order
+  data.order = (Array.isArray(data.order) ? data.order : []).filter(id => {
+    const ok = !seen.has(id) && (groupIds.has(id) || (listIds.has(id) && !placed.has(id)));
+    if (ok) seen.add(id);
+    return ok;
+  });
+  data.groups.forEach(group => { if (!seen.has(group.id)) data.order.push(group.id); });
+  data.lists.forEach(list => {
+    if (!placed.has(list.id) && !seen.has(list.id)) data.order.push(list.id);
+  });
 }
 
 // ===== Backup files (export / import) =====

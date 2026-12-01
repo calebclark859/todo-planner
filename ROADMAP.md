@@ -12,7 +12,7 @@ The app is built in **4 milestones**. Each one is a complete, working app that t
 |---|---|
 | **Lists** | User-created containers with a name, emoji, and color. Lists have no priority or date of their own. |
 | **Items** | Name (required); priority 0–10 (0 or blank = none, 10 = highest); optional due date; optional due time; optional notes; done/not done. |
-| **Adding/editing** | Quick-add: type a name and press Enter. Click an item to open an edit panel with all its fields. |
+| **Adding/editing** | Quick-add: type a name and press Enter. Typing a name also reveals optional priority, due date/time and notes (and, in To-do next, which list). Click an item to open an edit panel with all its fields. |
 | **Completing** | A checked item is crossed out and moves to a collapsible **Completed** section. It can be unchecked. |
 | **Ranking** | Urgency score = `priority + dateBonus` (table below), shown as a badge on each item. |
 | **To-do next** | A combined view of undone items from **all** lists, sorted by score. Items with score 0 (e.g. movies) are hidden here and appear only in their own list. |
@@ -48,11 +48,13 @@ AIProject-planner/
 ├── styles.css        All styling, including the mobile layout
 ├── ROADMAP.md        This file
 └── js/
+    ├── theme.js      Light/dark mode; loaded in <head> so dark mode never flashes white
     ├── storage.js    Save/load localStorage, data migration, export/import
     ├── state.js      The data in memory + operations (add, edit, delete, toggle…)
     ├── dates.js      Pure due-date helpers: parsing, labels, sorting (Milestone 2)
     ├── score.js      Pure ranking functions (Milestone 4)
     ├── ui.js         Functions that draw the page from the data
+    ├── drag.js       Drag-to-reorder for the sidebar (Pointer Events; after Milestone 4)
     └── app.js        Startup + connecting clicks/keys to actions
 ```
 
@@ -62,13 +64,15 @@ AIProject-planner/
 
 ```js
 {
-  version: 3,
+  version: 4,
   lists: [{ id, name, emoji, color, createdAt }],
+  groups: [{ id, name, listIds, createdAt }],   // listIds = the lists inside, in order
+  order: [id, ...],                              // sidebar top level: loose list ids + group ids, mixed
   items: [{ id, listId, name, priority, dueDate, dueTime, notes, done, doneAt, createdAt }]
 }
 ```
 
-The `version` number matters. Each milestone changes the data's shape, so `storage.js` has a `migrate()` function that upgrades older saved data step by step (v1 → v2 → v3). Upgrading the app never loses your lists.
+The `version` number matters. Each milestone changes the data's shape, so `storage.js` has a `migrate()` function that upgrades older saved data step by step (v1 → v2 → v3 → v4). Upgrading the app never loses your lists.
 
 ---
 
@@ -205,11 +209,72 @@ The `version` number matters. Each milestone changes the data's shape, so `stora
 
 ---
 
-## Deferred ideas (after Milestone 4)
+## After Milestone 4: improvements
+
+Each improvement gets the same design phase as Milestones 3–4 (short interview + 3 mockups) and its own branch and pull request.
+
+### 1. List groups + drag to reorder (branch `group-lists`)
+
+**Chosen design: "A · Mixed order"**
+- Groups and loose lists sit in **any order** in the sidebar. Groups have a **plain small-caps heading** with a chevron and "N lists".
+- A **⋮⋮ grip** appears on hover (always shown on phones); drag it to move a list or a whole group. A line in the page accent shows where it will land; dropping on a group's heading puts the list **into** that group (dashed outline).
+- **+ Group** next to the LISTS heading makes a group and opens its name box. The group's **⋯** menu has Rename and Delete; deleting a group never deletes its lists.
+- The **Style** panel gains a **Group** menu, so lists can be grouped without dragging.
+- Groups start **collapsed** after every refresh (not saved); the **open list stays visible** even inside a collapsed group.
+- Keyboard: focus a grip and press ↑ / ↓ to move one step.
+
+**Data (v4)**: adds `groups` and `order` (see the data shape above). Every list is in exactly one place: either `order` (loose) or one group's `listIds`.
+**Migration v3 → v4:** no groups; every list becomes loose, in its existing order.
+
+**Concepts you'll learn:** Pointer Events + pointer capture, hit-testing (which row is under the pointer?), trees in data, keeping one source of truth, event delegation for dynamic elements, keeping keyboard focus across re-renders.
+
+- [x] Design interview + 3 mockups; "A" chosen
+- [x] Data v4 + migration + repair of damaged data
+- [x] Drag lists and groups (mouse and touch), keyboard nudge, Style → Group menu
+- [x] Tested in a real browser: migration, drag into/out of groups, group drag, touch drag at phone width
+
+### 2. Dark mode (branch `dark-mode`)
+
+**Chosen design: A's "Night journal" mood + C's header menu**
+- Warm dark-brown "leather notebook" page with cream text, the same fonts and layout as light mode.
+- A **moon / sun / half-circle button** in the header (top-right) opens an **Appearance** menu: *Match device* (default), *Light*, *Dark*. It uses the same pop-up style as the group ⋯ menu. The choice is remembered on this device.
+- *Match device* follows the device's setting live, even if it changes while the app is open.
+- The open list's color themes the page exactly as in light mode, using a **lighter partner** of each list color (stored next to it in `LIST_COLORS`). To-do next's ink accent turns cream.
+- Priority chips become soft tints on dark; the top chip stays solid terracotta.
+
+**How it works:** `theme.js` runs in `<head>`, before the page is drawn, and sets `<html data-theme="light|dark">`. Every color in `styles.css` is a CSS variable, and one `[data-theme="dark"]` block swaps their values. List colors are painted by JavaScript, so `shownColor()` in `ui.js` picks the right version.
+
+**Data:** no change. The setting is a device preference (`localStorage` key `planner-theme`), not planner data, so it isn't in backups.
+
+**Concepts you'll learn:** CSS custom properties as a theme switch, `prefers-color-scheme` and `matchMedia`, `color-scheme`, avoiding a flash of the wrong theme, contrast ratios (including see-through colors blended over the page), regression testing.
+
+- [x] Design interview + 3 mockups; Night journal + C's menu chosen
+- [x] Every hard-coded color turned into a variable; dark values contrast-checked (all text ≥ 4.5:1)
+- [x] Regression test: every element's colors in light mode are identical to before
+- [x] Tested: device switching, saved choice after reload, menu keyboard/Escape, phone width
+
+### 3. Detailed add + year fix (branch `detailed-add`)
+
+**Chosen design: "A · Stacked card + slider"**
+- Typing a task name reveals a **details card** under it (the same way "+ New list" reveals its picker). Name + Enter alone still adds a plain task.
+- The card matches the edit panel: **Priority** slider + chip, **Due** date + optional time, **Notes**. A **"Task name \*"** label (red asterisk) and the hint "Only the name is required. Press Enter to add." make clear nothing else is needed.
+- **To-do next** now has the add box too, with a **List** menu (starts on the last list you opened). A short message says where the task went, since a task with no priority or date doesn't appear in To-do next.
+- Clearing the name hides the card but keeps its values; adding a task, switching views or pressing Escape resets it.
+
+**Year fix:** date inputs had no `max`, so Chrome accepted years up to 275760 (e.g. `202026-12-01`). Worse, `migrate()` only accepts 4-digit years, so such a date was **silently erased on the next reload**. Now every date input has `max="9999-12-31"`, and new tasks go through the same `cleanDate()` check that loading uses.
+
+**Data:** no shape change. `addItem(name, details)` takes an optional `details` object.
+
+**Concepts you'll learn:** progressive disclosure (show options only when they're useful), default parameters, reproducing a bug before trusting the fix, `role="status"` announcements, reusing CSS helper classes.
+
+- [x] Design interview + 3 mockups; "A" chosen
+- [x] Year capped at 4 digits (bug reproduced without `max`, fixed with it)
+- [x] Detailed add in lists and To-do next, light and dark mode
+- [x] Regression test: light-mode colors of every existing element unchanged
+
+## Deferred ideas
 
 - Tags (e.g. `#school`) that work across lists
 - Subtasks / checklists inside an item
 - Recurring tasks ("every Monday")
-- Dark mode
-- Drag-and-drop reordering
 - Browser notifications for upcoming due dates
