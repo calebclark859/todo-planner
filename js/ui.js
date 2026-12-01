@@ -60,6 +60,13 @@ const els = {
   scoreReason: document.getElementById('score-reason'),
   scoreBonus: document.getElementById('score-bonus'),
   scoreTotal: document.getElementById('score-total'),
+  // List groups
+  newGroupButton: document.getElementById('new-group'),
+  groupMenu: document.getElementById('group-menu'),
+  groupMenuRename: document.getElementById('group-menu-rename'),
+  groupMenuDelete: document.getElementById('group-menu-delete'),
+  styleGroupField: document.getElementById('style-group-field'),
+  styleGroup: document.getElementById('style-group'),
 };
 
 // To-do next mixes every list, so it uses a neutral "ink" accent instead of a list color.
@@ -138,41 +145,195 @@ function markPicked(container, style) {
 
 // ===== Sidebar =====
 
-function renderSidebar(lists, activeId, items) {
-  const rows = lists.map(list => {
-    const li = document.createElement('li');
+// Fixed, hard-coded icons (never user text), so innerHTML is safe for them.
+const GRIP_ICON =
+  '<svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor" aria-hidden="true">' +
+  '<circle cx="2.5" cy="3" r="1.4"></circle><circle cx="7.5" cy="3" r="1.4"></circle>' +
+  '<circle cx="2.5" cy="8" r="1.4"></circle><circle cx="7.5" cy="8" r="1.4"></circle>' +
+  '<circle cx="2.5" cy="13" r="1.4"></circle><circle cx="7.5" cy="13" r="1.4"></circle></svg>';
+const CHEVRON_ICON =
+  '<svg class="group-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+  'stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>';
+const DOTS_ICON =
+  '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
+  '<circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg>';
 
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'list-nav-item';
-    button.dataset.listId = list.id;
-    if (list.id === activeId) button.setAttribute('aria-current', 'true');
+// The ⋮⋮ handle. It's a real <button>, so keyboard users can Tab to it
+// and press ↑/↓ to move the list or group (see app.js).
+function createGrip(kind, id, name) {
+  const grip = document.createElement('button');
+  grip.type = 'button';
+  grip.className = 'drag-grip';
+  grip.dataset.drag = kind;   // 'list' or 'group'
+  grip.dataset.id = id;
+  grip.title = 'Drag to move (or focus and press ↑ ↓)';
+  grip.setAttribute('aria-label', 'Move ' + name + ' (up and down arrow keys)');
+  grip.innerHTML = GRIP_ICON;
+  return grip;
+}
 
-    const emoji = document.createElement('span');
-    emoji.className = 'list-nav-emoji';
-    emoji.textContent = list.emoji;
-    emoji.setAttribute('aria-hidden', 'true');
+// One list row: <li> holding the grip + the button that opens the list.
+// (Two sibling buttons, because a button can't contain another button.)
+function createListRow(list, activeId, items) {
+  const li = document.createElement('li');
+  li.className = 'nav-row' + (list.id === activeId ? ' is-current' : '');
+  li.dataset.listId = list.id;
 
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'nav-open';
+  button.dataset.listId = list.id;
+  if (list.id === activeId) button.setAttribute('aria-current', 'true');
+
+  const emoji = document.createElement('span');
+  emoji.className = 'list-nav-emoji';
+  emoji.textContent = list.emoji;
+  emoji.setAttribute('aria-hidden', 'true');
+
+  const name = document.createElement('span');
+  name.className = 'list-nav-name';
+  name.textContent = list.name;
+
+  // Count of unfinished items, calculated fresh on every render (never stored)
+  const count = document.createElement('span');
+  count.className = 'list-nav-count';
+  count.textContent = items.filter(item => item.listId === list.id && !item.done).length;
+
+  // Small bar in the list's own color (hidden by CSS for the selected list)
+  const bar = document.createElement('span');
+  bar.className = 'list-nav-bar';
+  bar.style.background = list.color;
+  bar.setAttribute('aria-hidden', 'true');
+
+  button.append(emoji, name, count, bar);
+  li.append(createGrip('list', list.id, list.name), button);
+  return li;
+}
+
+// One group: a header (grip, chevron + name + "3 lists", ⋯ menu) and its rows.
+// A collapsed group still builds every row but hides them, except the open
+// list's row, so you can always see where you are.
+function createGroupBlock(node, activeId, items, sidebarUi) {
+  const { group, lists } = node;
+  const expanded = sidebarUi.expandedGroups.has(group.id);
+
+  const li = document.createElement('li');
+  li.className = 'nav-group';
+  li.dataset.groupId = group.id;
+
+  const head = document.createElement('div');
+  head.className = 'group-head';
+  head.append(createGrip('group', group.id, 'group ' + group.name));
+
+  if (sidebarUi.renamingGroupId === group.id) {
+    // Inline rename box (submit = save, click away or Escape = cancel)
+    const form = document.createElement('form');
+    form.className = 'group-rename-form';
+    form.dataset.groupId = group.id;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'group-rename-input';
+    input.maxLength = 60;
+    input.value = sidebarUi.groupDraft;
+    input.setAttribute('aria-label', 'Group name');
+    form.append(input);
+    head.append(form);
+  } else {
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'group-toggle';
+    toggle.dataset.groupId = group.id;
+    toggle.setAttribute('aria-expanded', String(expanded));
     const name = document.createElement('span');
-    name.className = 'list-nav-name';
-    name.textContent = list.name;
-
-    // Count of unfinished items, calculated fresh on every render (never stored)
+    name.className = 'group-name';
+    name.textContent = group.name;
     const count = document.createElement('span');
-    count.className = 'list-nav-count';
-    count.textContent = items.filter(item => item.listId === list.id && !item.done).length;
+    count.className = 'group-count';
+    count.textContent = lists.length + (lists.length === 1 ? ' list' : ' lists');
+    toggle.innerHTML = CHEVRON_ICON;
+    toggle.append(name, count);
+    head.append(toggle);
+  }
 
-    // Small bar in the list's own color (hidden by CSS for the selected list)
-    const bar = document.createElement('span');
-    bar.className = 'list-nav-bar';
-    bar.style.background = list.color;
-    bar.setAttribute('aria-hidden', 'true');
+  const menuButton = document.createElement('button');
+  menuButton.type = 'button';
+  menuButton.className = 'group-menu-button';
+  menuButton.dataset.groupId = group.id;
+  menuButton.setAttribute('aria-label', 'Options for group ' + group.name);
+  menuButton.setAttribute('aria-haspopup', 'true');
+  menuButton.setAttribute('aria-expanded', String(isGroupMenuOpenFor(group.id)));
+  menuButton.innerHTML = DOTS_ICON;
+  head.append(menuButton);
 
-    button.append(emoji, name, count, bar);
-    li.append(button);
-    return li;
+  const ul = document.createElement('ul');
+  ul.className = 'group-lists';
+  ul.dataset.groupId = group.id;
+  lists.forEach(list => {
+    const row = createListRow(list, activeId, items);
+    row.hidden = !expanded && list.id !== activeId;
+    ul.append(row);
   });
+
+  li.append(head, ul);
+  return li;
+}
+
+// `tree` comes from getSidebarTree(). `sidebarUi` is the unsaved screen state:
+// { expandedGroups: Set, renamingGroupId, groupDraft }.
+function renderSidebar(tree, activeId, items, sidebarUi) {
+  const rows = tree.map(node => node.type === 'group'
+    ? createGroupBlock(node, activeId, items, sidebarUi)
+    : createListRow(node.list, activeId, items));
   els.listNav.replaceChildren(...rows);
+}
+
+// Put the cursor in a group's rename box and select its text.
+function focusGroupRename() {
+  const input = els.listNav.querySelector('.group-rename-input');
+  if (!input) return;
+  input.focus();
+  input.select();
+}
+
+// After a keyboard move, the sidebar is redrawn; put focus back on the same grip.
+function focusGrip(kind, id) {
+  const grip = [...els.listNav.querySelectorAll('.drag-grip')]
+    .find(el => el.dataset.drag === kind && el.dataset.id === id);
+  if (grip) grip.focus();
+}
+
+// Same idea for a group's expand/collapse button.
+function focusGroupToggle(groupId) {
+  const toggle = [...els.listNav.querySelectorAll('.group-toggle')]
+    .find(el => el.dataset.groupId === groupId);
+  if (toggle) toggle.focus();
+}
+
+// ===== Group ⋯ menu =====
+
+function openGroupMenu(groupId, buttonRect) {
+  els.groupMenu.dataset.groupId = groupId;
+  els.groupMenu.hidden = false;
+  // Line its right edge up with the ⋯ button, just below it (kept on screen).
+  const width = els.groupMenu.offsetWidth;
+  els.groupMenu.style.top = (buttonRect.bottom + 4) + 'px';
+  els.groupMenu.style.left = Math.max(8, buttonRect.right - width) + 'px';
+  els.groupMenuRename.focus();
+}
+
+function closeGroupMenu() {
+  els.groupMenu.hidden = true;
+  delete els.groupMenu.dataset.groupId;
+  els.listNav.querySelectorAll('.group-menu-button[aria-expanded="true"]')
+    .forEach(button => button.setAttribute('aria-expanded', 'false'));
+}
+
+function isGroupMenuOpenFor(groupId) {
+  return !els.groupMenu.hidden && els.groupMenu.dataset.groupId === groupId;
+}
+
+function isGroupMenuOpen() {
+  return !els.groupMenu.hidden;
 }
 
 function renderNextNav(count, isActive) {
@@ -230,8 +391,19 @@ function isRenaming() {
   return !els.renameForm.hidden;
 }
 
-function openStylePanel(list) {
+// The Style panel's "Group" menu: "No group" plus every group.
+// Hidden when there are no groups, since there'd be nothing to choose.
+function fillGroupSelect(groups, currentGroupId) {
+  els.styleGroupField.hidden = groups.length === 0;
+  const none = new Option('No group', '');
+  const options = groups.map(group => new Option(group.name, group.id)); // Option() sets text safely
+  els.styleGroup.replaceChildren(none, ...options);
+  els.styleGroup.value = currentGroupId || '';
+}
+
+function openStylePanel(list, groups, currentGroupId) {
   markPicked(els.stylePicker, list);
+  fillGroupSelect(groups, currentGroupId);
   els.stylePanel.hidden = false;
   els.styleButton.setAttribute('aria-expanded', 'true');
 }

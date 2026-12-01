@@ -53,6 +53,7 @@ AIProject-planner/
     ├── dates.js      Pure due-date helpers: parsing, labels, sorting (Milestone 2)
     ├── score.js      Pure ranking functions (Milestone 4)
     ├── ui.js         Functions that draw the page from the data
+    ├── drag.js       Drag-to-reorder for the sidebar (Pointer Events; after Milestone 4)
     └── app.js        Startup + connecting clicks/keys to actions
 ```
 
@@ -62,13 +63,15 @@ AIProject-planner/
 
 ```js
 {
-  version: 3,
+  version: 4,
   lists: [{ id, name, emoji, color, createdAt }],
+  groups: [{ id, name, listIds, createdAt }],   // listIds = the lists inside, in order
+  order: [id, ...],                              // sidebar top level: loose list ids + group ids, mixed
   items: [{ id, listId, name, priority, dueDate, dueTime, notes, done, doneAt, createdAt }]
 }
 ```
 
-The `version` number matters. Each milestone changes the data's shape, so `storage.js` has a `migrate()` function that upgrades older saved data step by step (v1 → v2 → v3). Upgrading the app never loses your lists.
+The `version` number matters. Each milestone changes the data's shape, so `storage.js` has a `migrate()` function that upgrades older saved data step by step (v1 → v2 → v3 → v4). Upgrading the app never loses your lists.
 
 ---
 
@@ -205,11 +208,39 @@ The `version` number matters. Each milestone changes the data's shape, so `stora
 
 ---
 
-## Deferred ideas (after Milestone 4)
+## After Milestone 4: improvements
+
+Each improvement gets the same design phase as Milestones 3–4 (short interview + 3 mockups) and its own branch and pull request.
+
+### 1. List groups + drag to reorder (branch `group-lists`)
+
+**Chosen design: "A · Mixed order"**
+- Groups and loose lists sit in **any order** in the sidebar. Groups have a **plain small-caps heading** with a chevron and "N lists".
+- A **⋮⋮ grip** appears on hover (always shown on phones); drag it to move a list or a whole group. A line in the page accent shows where it will land; dropping on a group's heading puts the list **into** that group (dashed outline).
+- **+ Group** next to the LISTS heading makes a group and opens its name box. The group's **⋯** menu has Rename and Delete; deleting a group never deletes its lists.
+- The **Style** panel gains a **Group** menu, so lists can be grouped without dragging.
+- Groups start **collapsed** after every refresh (not saved); the **open list stays visible** even inside a collapsed group.
+- Keyboard: focus a grip and press ↑ / ↓ to move one step.
+
+**Data (v4)**: adds `groups` and `order` (see the data shape above). Every list is in exactly one place: either `order` (loose) or one group's `listIds`.
+**Migration v3 → v4:** no groups; every list becomes loose, in its existing order.
+
+**Concepts you'll learn:** Pointer Events + pointer capture, hit-testing (which row is under the pointer?), trees in data, keeping one source of truth, event delegation for dynamic elements, keeping keyboard focus across re-renders.
+
+- [x] Design interview + 3 mockups; "A" chosen
+- [x] Data v4 + migration + repair of damaged data
+- [x] Drag lists and groups (mouse and touch), keyboard nudge, Style → Group menu
+- [x] Tested in a real browser: migration, drag into/out of groups, group drag, touch drag at phone width
+
+### 2. Detailed add + year fix (planned)
+- Optional priority, due date/time, and notes when adding a task (quick-add with Enter still works)
+- Cap the due-date year at 4 digits
+
+### 3. Dark mode (planned, last, so it styles everything above)
+
+## Deferred ideas
 
 - Tags (e.g. `#school`) that work across lists
 - Subtasks / checklists inside an item
 - Recurring tasks ("every Monday")
-- Dark mode
-- Drag-and-drop reordering
 - Browser notifications for upcoming due dates

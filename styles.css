@@ -163,6 +163,223 @@ input[type="range"] { accent-color: var(--accent); }
 }
 .list-nav-item[aria-current="true"] .list-nav-bar { visibility: hidden; }
 
+/* ===== Sidebar tree: list rows + groups (design "A · Mixed order") ===== */
+
+/* "LISTS" heading with the + Group button on its right */
+.sidebar-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.sidebar-heading .sidebar-title { margin-bottom: 0; }
+.new-group-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+}
+.new-group-button:hover { background: rgba(46, 38, 32, 0.05); color: var(--text); }
+
+/* A list row: <li> = [grip][open-list button]. The row (not the button) is tinted. */
+.nav-row { display: flex; align-items: center; border-radius: var(--radius); }
+.nav-row:hover { background: rgba(46, 38, 32, 0.05); }
+.nav-row.is-current { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.nav-row.is-current .list-nav-bar { visibility: hidden; }
+.nav-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 10px 8px 2px;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font-weight: inherit;
+  text-align: left;
+}
+
+/* ⋮⋮ grip: invisible until the row is hovered (always shown on touchscreens).
+   touch-action: none tells phones "a drag here is not a scroll". */
+.drag-grip {
+  flex-shrink: 0;
+  align-self: stretch;
+  width: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: #B9A585;
+  cursor: grab;
+  touch-action: none;
+  opacity: 0;
+}
+.nav-row:hover > .drag-grip,
+.group-head:hover > .drag-grip,
+.drag-grip:focus-visible { opacity: 1; }
+
+/* A group: header + its indented rows with a faint guide line */
+.nav-group { display: flex; flex-direction: column; gap: 2px; }
+.group-head { display: flex; align-items: center; min-height: 40px; border-radius: 8px; }
+.group-head:hover { background: rgba(46, 38, 32, 0.05); }
+.group-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 4px 6px 4px 2px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.group-chevron { flex-shrink: 0; color: var(--muted); transition: transform 0.15s ease; }
+.group-toggle[aria-expanded="true"] .group-chevron { transform: rotate(90deg); }
+.group-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.group-count {
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.group-menu-button {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  opacity: 0;
+}
+.group-menu-button:hover,
+.group-menu-button[aria-expanded="true"] { background: rgba(46, 38, 32, 0.08); }
+.group-head:hover .group-menu-button,
+.group-menu-button:focus-visible,
+.group-menu-button[aria-expanded="true"] { opacity: 1; }
+
+@media (hover: none) {
+  .drag-grip, .group-menu-button { opacity: 1; }
+}
+
+.group-lists {
+  list-style: none;
+  margin: 0 0 0 16px;
+  padding: 0 0 0 8px;
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Inline group rename box */
+.group-rename-form { flex: 1; min-width: 0; padding: 4px 6px 4px 2px; }
+.group-rename-form input {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* The shared ⋯ menu (positioned by ui.js next to the clicked button) */
+.group-menu {
+  position: fixed;
+  z-index: 30; /* above the phone sidebar (20) */
+  min-width: 180px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 20px rgba(46, 38, 32, 0.12);
+}
+.group-menu button {
+  min-height: 38px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 14px;
+  text-align: left;
+}
+.group-menu button:hover { background: rgba(46, 38, 32, 0.05); }
+.group-menu .btn-danger-text { color: var(--danger); }
+
+/* While dragging (classes added by drag.js) */
+.drag-float {
+  position: fixed;
+  z-index: 40;
+  margin: 0;
+  list-style: none;
+  pointer-events: none; /* so the pointer "sees through" it to the rows below */
+  background: var(--surface);
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 24px rgba(46, 38, 32, 0.18);
+  transform: rotate(-1.5deg);
+}
+.drag-float .drag-grip { opacity: 1; color: var(--text); }
+.drag-float .group-menu-button { visibility: hidden; }
+.is-drag-source { opacity: 0.35; }
+.drop-line {
+  position: fixed;
+  z-index: 39;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.drop-line::before { /* the little dot at the line's left end */
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.group-head.is-drop-into { outline: 1.5px dashed var(--accent); outline-offset: -1.5px; background: var(--accent-soft); }
+body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select: none; }
+
+/* Style panel: Group menu */
+.style-group-field { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 600; }
+.style-group-field select {
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+}
+
 /* "To-do next" entry above the lists */
 .next-nav { margin-bottom: 18px; min-height: 46px; }
 .next-nav-icon { flex-shrink: 0; }

@@ -2,7 +2,7 @@
 // No other file touches localStorage directly; they call these functions.
 
 const STORAGE_KEY = 'planner-data';
-const CURRENT_VERSION = 3;
+const CURRENT_VERSION = 4;
 
 // List colors. Each is dark enough for white button text to stay readable
 // (contrast ratio of at least 4.5:1), since the open list's color themes the buttons.
@@ -41,9 +41,15 @@ function makeList(name, emoji = DEFAULT_EMOJI, color = LIST_COLORS[0].value) {
   return { id: makeId(), name, emoji, color, createdAt: Date.now() };
 }
 
+function makeGroup(name) {
+  return { id: makeId(), name, listIds: [], createdAt: Date.now() };
+}
+
+// `order` is the sidebar's top level: loose list ids and group ids, mixed, in display order.
+// Lists inside a group are in that group's `listIds` instead. Every list is in exactly ONE place.
 function emptyData() {
   const list = makeList('My List');
-  return { version: CURRENT_VERSION, activeListId: list.id, lists: [list], items: [] };
+  return { version: CURRENT_VERSION, activeListId: list.id, lists: [list], groups: [], order: [list.id], items: [] };
 }
 
 // Read saved data from the browser. Always returns a valid data object.
@@ -113,6 +119,18 @@ function migrate(data) {
     };
   }
 
+  // v3 → v4: list groups. No groups yet, and every list is loose, in the order it was created
+  // (the same order the sidebar already showed), so nothing moves after the upgrade.
+  if (data.version === 3) {
+    const lists = Array.isArray(data.lists) ? data.lists : [];
+    data = {
+      ...data,
+      version: 4,
+      groups: [],
+      order: lists.filter(list => list && typeof list.id === 'string').map(list => list.id),
+    };
+  }
+
   if (data.version !== CURRENT_VERSION || !Array.isArray(data.lists)) {
     throw new Error('Unknown data version: ' + data.version);
   }
@@ -141,8 +159,45 @@ function migrate(data) {
     if (typeof item.createdAt !== 'number') item.createdAt = Date.now();
   });
 
+  repairSidebar(data, listIds);
+
   if (!listIds.has(data.activeListId)) data.activeListId = data.lists[0].id;
   return data;
+}
+
+// Make groups + order obey the rule "every list is in exactly one place".
+// Bad entries are dropped, duplicates are removed, and any list that ended up
+// nowhere is added to the end of the sidebar, so a list can never go missing.
+function repairSidebar(data, listIds) {
+  const placed = new Set();   // lists already found inside a group
+  const groupIds = new Set();
+
+  data.groups = (Array.isArray(data.groups) ? data.groups : []).filter(group => {
+    const ok = group && typeof group.id === 'string' && !groupIds.has(group.id) && !listIds.has(group.id);
+    if (ok) groupIds.add(group.id);
+    return ok;
+  });
+  data.groups.forEach(group => {
+    if (typeof group.name !== 'string' || !group.name.trim()) group.name = 'Untitled group';
+    if (typeof group.createdAt !== 'number') group.createdAt = Date.now();
+    const ids = Array.isArray(group.listIds) ? group.listIds : [];
+    group.listIds = ids.filter(id => {
+      const ok = listIds.has(id) && !placed.has(id); // a list can only be in one group
+      if (ok) placed.add(id);
+      return ok;
+    });
+  });
+
+  const seen = new Set();     // ids already in the top-level order
+  data.order = (Array.isArray(data.order) ? data.order : []).filter(id => {
+    const ok = !seen.has(id) && (groupIds.has(id) || (listIds.has(id) && !placed.has(id)));
+    if (ok) seen.add(id);
+    return ok;
+  });
+  data.groups.forEach(group => { if (!seen.has(group.id)) data.order.push(group.id); });
+  data.lists.forEach(list => {
+    if (!placed.has(list.id) && !seen.has(list.id)) data.order.push(list.id);
+  });
 }
 
 // ===== Backup files (export / import) =====
