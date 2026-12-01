@@ -43,6 +43,8 @@ function render() {
 
 // Close anything that belongs to the current view before switching views.
 function resetPanels() {
+  clearAddForm();               // a half-written task belongs to the view you're leaving
+  els.addStatus.textContent = '';
   closeGroupMenu();
   closeEditPanel();
   closeStylePanel();
@@ -280,14 +282,49 @@ els.deleteListButton.addEventListener('click', () => {
 
 // ===== Quick-add and search =====
 
-els.quickAddForm.addEventListener('submit', event => {
-  event.preventDefault(); // stop the browser from reloading the page
-  const item = addItem(els.quickAddInput.value);
-  if (item) {
-    els.quickAddInput.value = '';
-    render();
+// Typing a name reveals the details card; clearing the name hides it again.
+// (Hiding keeps whatever you set, so retyping a name doesn't lose it.)
+els.quickAddInput.addEventListener('input', () => {
+  const hasName = els.quickAddInput.value.trim() !== '';
+  if (hasName && !isAddExtrasOpen()) {
+    // Fill the List menu fresh each time (lists may have changed); start on the open list.
+    fillAddListSelect(getListsInSidebarOrder(), getActiveList().id);
+    setAddExtrasOpen(true);
+  } else if (!hasName && isAddExtrasOpen()) {
+    setAddExtrasOpen(false);
   }
 });
+
+els.addPriority.addEventListener('input', syncAddPriorityChip);
+els.addDate.addEventListener('input', syncAddTimeField);
+
+// Enter in the name box (or the date/time/priority fields) or the Add button.
+// Name only → a plain task; anything filled in on the card comes along too.
+els.quickAddForm.addEventListener('submit', event => {
+  event.preventDefault(); // stop the browser from reloading the page
+  const inNextView = uiState.view === 'next';
+  const item = addItem(els.quickAddInput.value, readAddDetails(inNextView));
+  if (!item) {             // blank name: nothing to add
+    els.quickAddInput.focus();
+    return;
+  }
+  clearAddForm();
+  if (inNextView) {
+    // In To-do next the new task might not show up (score 0 = not urgent), so say where it went.
+    const list = findList(item.listId);
+    showAddStatus('Added "' + item.name + '" to ' + list.emoji + ' ' + list.name + '.' +
+      (score(item, Date.now()) === 0 ? " It has no priority or due date, so it isn't listed here." : ''));
+  }
+  render();
+  els.quickAddInput.focus(); // ready for the next one (even if the Add button was clicked)
+});
+
+// Empty the name, reset the card, and hide it.
+function clearAddForm() {
+  els.quickAddInput.value = '';
+  resetAddExtras();
+  setAddExtrasOpen(false);
+}
 
 els.searchInput.addEventListener('input', () => {
   uiState.search = els.searchInput.value;
@@ -467,6 +504,10 @@ document.addEventListener('keydown', event => {
   else if (isThemeMenuOpen()) { closeThemeMenu(); els.themeButton.focus(); }
   else if (uiState.renamingGroupId) endGroupRename(false, true);
   else if (isGroupMenuOpen()) closeGroupMenu();
+  else if (isAddExtrasOpen() && els.quickAddForm.contains(document.activeElement)) {
+    clearAddForm();             // cancel this task
+    els.quickAddInput.focus();
+  }
   else if (isRenaming()) endRename();
   else if (isNotesBoxOpen()) closeNotesBox();
   else if (isStylePanelOpen()) closeStylePanel();
@@ -492,6 +533,7 @@ document.addEventListener('click', (event) => {
 // ===== Start the app =====
 
 renderThemeControl(getThemeSetting());
+resetAddExtras(); // shows "None" on the priority chip, disables time until a date is picked
 buildPicker(els.newListPicker);
 buildPicker(els.stylePicker);
 markPicked(els.newListPicker, uiState.newListStyle);

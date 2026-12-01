@@ -36,6 +36,17 @@ function isValidColor(color) {
   return typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
 }
 
+// Due dates are "YYYY-MM-DD" (exactly 4 year digits) and times "HH:MM", the
+// formats <input type="date"> and <input type="time"> produce. Anything else
+// becomes null. (The date inputs also have max="9999-12-31", which stops the
+// browser accepting a 5- or 6-digit year in the first place.)
+function cleanDate(value) {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+}
+function cleanTime(value) {
+  return typeof value === 'string' && /^\d{2}:\d{2}$/.test(value) ? value : null;
+}
+
 // Priority must be a whole number from 0 (none) to 10 (most important).
 function cleanPriority(value) {
   const n = Math.round(Number(value));
@@ -157,8 +168,8 @@ function migrate(data) {
   data.items.forEach(item => {
     if (typeof item.notes !== 'string') item.notes = '';
     item.priority = cleanPriority(item.priority);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(item.dueDate)) item.dueDate = null;
-    if (!item.dueDate || !/^\d{2}:\d{2}$/.test(item.dueTime)) item.dueTime = null;
+    item.dueDate = cleanDate(item.dueDate);
+    item.dueTime = item.dueDate ? cleanTime(item.dueTime) : null; // a time needs a date
     item.done = item.done === true;
     if (!item.done || typeof item.doneAt !== 'number') item.doneAt = item.done ? Date.now() : null;
     if (typeof item.createdAt !== 'number') item.createdAt = Date.now();

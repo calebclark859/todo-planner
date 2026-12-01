@@ -67,6 +67,18 @@ const els = {
   groupMenuDelete: document.getElementById('group-menu-delete'),
   styleGroupField: document.getElementById('style-group-field'),
   styleGroup: document.getElementById('style-group'),
+  // Detailed add
+  addLabel: document.getElementById('add-label'),
+  addExtras: document.getElementById('add-extras'),
+  addListField: document.getElementById('add-list-field'),
+  addList: document.getElementById('add-list'),
+  addPriority: document.getElementById('add-priority'),
+  addPriorityChip: document.getElementById('add-priority-chip'),
+  addDate: document.getElementById('add-date'),
+  addTime: document.getElementById('add-time'),
+  addNotes: document.getElementById('add-notes'),
+  addHint: document.getElementById('add-hint'),
+  addStatus: document.getElementById('add-status'),
   // Light / dark mode
   themeButton: document.getElementById('theme-button'),
   themeMenu: document.getElementById('theme-menu'),
@@ -425,7 +437,7 @@ function renderNextNav(count, isActive) {
 function setViewMode(mode) {
   const isNext = mode === 'next';
   els.listActions.hidden = isNext;       // no Rename / Style / Delete
-  els.quickAddForm.hidden = isNext;      // a new task needs a list to go in
+  els.addListField.hidden = !isNext;     // To-do next isn't a list, so ask which list the task goes in
   els.listEmoji.hidden = isNext;
   els.todoList.hidden = isNext;
   els.nextGroups.hidden = !isNext;
@@ -753,6 +765,70 @@ function syncTimeField() {
   const hasDate = Boolean(els.editDate.value);
   els.editTime.disabled = !hasDate;
   if (!hasDate) els.editTime.value = '';
+}
+
+// ===== Detailed add (the card that opens under the task-name box) =====
+
+function isAddExtrasOpen() {
+  return !els.addExtras.hidden;
+}
+
+// Show or hide the card, plus the "Task name *" label and the hint that go with it.
+function setAddExtrasOpen(open) {
+  els.addExtras.hidden = !open;
+  els.addLabel.hidden = !open;
+  els.addHint.hidden = !open;
+  els.quickAddForm.classList.toggle('is-open', open);
+}
+
+// Fill the List menu (used in To-do next). `lists` is in sidebar order.
+function fillAddListSelect(lists, selectedId) {
+  const options = lists.map(list => new Option(list.emoji + ' ' + list.name, list.id));
+  els.addList.replaceChildren(...options);
+  els.addList.value = selectedId;
+}
+
+// Back to blank: no priority, no date, no notes.
+function resetAddExtras() {
+  els.addPriority.value = 0;
+  els.addDate.value = '';
+  els.addNotes.value = '';
+  syncAddPriorityChip();
+  syncAddTimeField();
+}
+
+function syncAddPriorityChip() {
+  const value = Number(els.addPriority.value);
+  els.addPriorityChip.textContent = value === 0 ? 'None' : value;
+  els.addPriorityChip.className = 'chip ' + priorityTier(value);
+}
+
+// Same rule as the edit panel: no time without a date.
+function syncAddTimeField() {
+  const hasDate = Boolean(els.addDate.value);
+  els.addTime.disabled = !hasDate;
+  if (!hasDate) els.addTime.value = '';
+}
+
+// What's filled in, ready for addItem(name, details).
+// `listId` is only read in To-do next; inside a list, addItem uses the open list.
+function readAddDetails(inNextView) {
+  const dueDate = els.addDate.value || null;
+  return {
+    listId: inNextView ? els.addList.value : null,
+    priority: Number(els.addPriority.value),
+    dueDate,
+    dueTime: dueDate ? (els.addTime.value || null) : null,
+    notes: els.addNotes.value,
+  };
+}
+
+// "Added … to …" message. It clears itself after a few seconds.
+let addStatusTimer = null;
+function showAddStatus(text) {
+  els.addStatus.textContent = text;
+  clearTimeout(addStatusTimer);
+  addStatusTimer = setTimeout(() => { els.addStatus.textContent = ''; }, 4000);
 }
 
 // ===== Mobile sidebar =====

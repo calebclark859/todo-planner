@@ -139,11 +139,49 @@
       </div>
 
       <div class="toolbar">
-        <!-- Quick-add: a <form> so pressing Enter submits it automatically -->
+        <!-- Add a task: a <form> so pressing Enter submits it automatically.
+             Typing a name reveals the optional details card (like "+ New list" reveals its picker);
+             name + Enter alone still adds a plain task. -->
         <form id="quick-add" class="quick-add">
-          <input id="quick-add-input" type="text" maxlength="200" autocomplete="off"
-                 placeholder="Write a task and press Enter…" aria-label="New task name">
-          <button type="submit" class="btn-accent">Add</button>
+          <label id="add-label" class="add-label" for="quick-add-input" hidden>
+            Task name <span class="required-mark" aria-hidden="true">*</span>
+          </label>
+          <div class="quick-add-row">
+            <input id="quick-add-input" type="text" maxlength="200" autocomplete="off"
+                   placeholder="Write a task and press Enter…" aria-label="New task name (required)"
+                   aria-required="true" aria-controls="add-extras">
+            <button type="submit" class="btn-accent">Add</button>
+          </div>
+
+          <div id="add-extras" class="add-extras" hidden>
+            <!-- Only in To-do next, which isn't a list: choose where the task goes -->
+            <div id="add-list-field" class="add-field" hidden>
+              <label for="add-list">List</label>
+              <select id="add-list"></select>
+            </div>
+
+            <div class="field-row">
+              <label for="add-priority">Priority</label>
+              <span id="add-priority-chip" class="chip" aria-hidden="true"></span>
+            </div>
+            <input id="add-priority" type="range" min="0" max="10" step="1" value="0">
+            <div class="range-hints" aria-hidden="true"><span>0 · none</span><span>10 · most important</span></div>
+
+            <label for="add-date">Due</label>
+            <div class="date-row">
+              <input id="add-date" type="date" max="9999-12-31">
+              <input id="add-time" type="time" aria-label="Due time (optional)" disabled>
+            </div>
+
+            <label for="add-notes">Notes</label>
+            <textarea id="add-notes" rows="2" placeholder="Details, links, ideas…"></textarea>
+          </div>
+
+          <p id="add-hint" class="add-hint" hidden>
+            <span class="required-mark" aria-hidden="true">*</span> Only the name is required. Press Enter to add.
+          </p>
+          <!-- "Added … to …" confirmation; role="status" makes screen readers announce it -->
+          <p id="add-status" class="add-status" role="status"></p>
         </form>
         <label class="search">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -204,7 +242,8 @@
 
       <label for="edit-date">Due</label>
       <div class="date-row">
-        <input id="edit-date" type="date">
+        <!-- max caps the year at 4 digits (without it, Chrome accepts years up to 275760) -->
+        <input id="edit-date" type="date" max="9999-12-31">
         <input id="edit-time" type="time" aria-label="Due time (optional)">
         <button id="edit-clear-date" type="button">Clear</button>
       </div>

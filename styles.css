@@ -589,9 +589,13 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   background: var(--surface);
 }
 
-.toolbar { display: flex; gap: 10px; flex-wrap: wrap; }
-.quick-add { flex: 2 1 280px; display: flex; gap: 8px; }
-.quick-add input {
+/* align-items: flex-start, so the search box keeps its own height when the add form grows */
+.toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-start; }
+.quick-add { flex: 2 1 280px; display: flex; flex-direction: column; gap: 8px; }
+/* While the details card is open, the form takes the whole row (search wraps below it) */
+.quick-add.is-open { flex-basis: 100%; }
+.quick-add-row { display: flex; gap: 8px; }
+.quick-add-row input {   /* only the name box: the card below has its own inputs */
   flex: 1;
   min-width: 0;
   padding: 10px 14px;
@@ -599,6 +603,39 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   border-radius: var(--radius);
   background: var(--surface);
 }
+
+/* "Task name *" label, the details card, and the hint under it (design A) */
+.add-label { font-size: 13px; font-weight: 600; }
+.required-mark { color: var(--danger); font-weight: 700; }
+.add-extras {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.add-extras label { font-size: 13px; font-weight: 600; margin-top: 6px; }
+.add-extras .field-row { margin-top: 0; }
+.add-field { display: flex; flex-direction: column; gap: 6px; }
+.add-field label { margin-top: 0; }
+.add-extras select,
+.add-extras input[type="date"],
+.add-extras input[type="time"],
+.add-extras textarea {
+  padding: 8px 10px;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+.add-extras input[type="range"] { width: 100%; margin: 4px 0 0; }
+.add-hint { margin: 0; font-size: 13px; color: var(--muted); }
+.add-status { margin: 0; font-size: 14px; font-weight: 600; color: var(--accent); }
+.add-status:empty { display: none; }
 .search {
   flex: 1 1 180px;
   display: flex;

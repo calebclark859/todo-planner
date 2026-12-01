@@ -12,7 +12,7 @@ The app is built in **4 milestones**. Each one is a complete, working app that t
 |---|---|
 | **Lists** | User-created containers with a name, emoji, and color. Lists have no priority or date of their own. |
 | **Items** | Name (required); priority 0–10 (0 or blank = none, 10 = highest); optional due date; optional due time; optional notes; done/not done. |
-| **Adding/editing** | Quick-add: type a name and press Enter. Click an item to open an edit panel with all its fields. |
+| **Adding/editing** | Quick-add: type a name and press Enter. Typing a name also reveals optional priority, due date/time and notes (and, in To-do next, which list). Click an item to open an edit panel with all its fields. |
 | **Completing** | A checked item is crossed out and moves to a collapsible **Completed** section. It can be unchecked. |
 | **Ranking** | Urgency score = `priority + dateBonus` (table below), shown as a badge on each item. |
 | **To-do next** | A combined view of undone items from **all** lists, sorted by score. Items with score 0 (e.g. movies) are hidden here and appear only in their own list. |
@@ -253,9 +253,24 @@ Each improvement gets the same design phase as Milestones 3–4 (short interview
 - [x] Regression test: every element's colors in light mode are identical to before
 - [x] Tested: device switching, saved choice after reload, menu keyboard/Escape, phone width
 
-### 3. Detailed add + year fix (planned)
-- Optional priority, due date/time, and notes when adding a task (quick-add with Enter still works)
-- Cap the due-date year at 4 digits
+### 3. Detailed add + year fix (branch `detailed-add`)
+
+**Chosen design: "A · Stacked card + slider"**
+- Typing a task name reveals a **details card** under it (the same way "+ New list" reveals its picker). Name + Enter alone still adds a plain task.
+- The card matches the edit panel: **Priority** slider + chip, **Due** date + optional time, **Notes**. A **"Task name \*"** label (red asterisk) and the hint "Only the name is required. Press Enter to add." make clear nothing else is needed.
+- **To-do next** now has the add box too, with a **List** menu (starts on the last list you opened). A short message says where the task went, since a task with no priority or date doesn't appear in To-do next.
+- Clearing the name hides the card but keeps its values; adding a task, switching views or pressing Escape resets it.
+
+**Year fix:** date inputs had no `max`, so Chrome accepted years up to 275760 (e.g. `202026-12-01`). Worse, `migrate()` only accepts 4-digit years, so such a date was **silently erased on the next reload**. Now every date input has `max="9999-12-31"`, and new tasks go through the same `cleanDate()` check that loading uses.
+
+**Data:** no shape change. `addItem(name, details)` takes an optional `details` object.
+
+**Concepts you'll learn:** progressive disclosure (show options only when they're useful), default parameters, reproducing a bug before trusting the fix, `role="status"` announcements, reusing CSS helper classes.
+
+- [x] Design interview + 3 mockups; "A" chosen
+- [x] Year capped at 4 digits (bug reproduced without `max`, fixed with it)
+- [x] Detailed add in lists and To-do next, light and dark mode
+- [x] Regression test: light-mode colors of every existing element unchanged
 
 ## Deferred ideas
 

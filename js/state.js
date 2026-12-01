@@ -102,6 +102,11 @@ function getSidebarTree() {
   }).filter(Boolean);
 }
 
+// Every list, top to bottom as the sidebar shows them (groups' lists in place).
+function getListsInSidebarOrder() {
+  return getSidebarTree().flatMap(node => node.type === 'group' ? node.lists : [node.list]);
+}
+
 // Take an id out of wherever it sits (top level or any group). Every move starts
 // with this, so "where is it now?" never needs special cases.
 function removeFromSidebar(id) {
@@ -197,19 +202,23 @@ function findItem(id) {
   return appData.items.find(item => item.id === id) || null;
 }
 
-// Adds to the active list. Returns the new item, or null if the name was blank.
-function addItem(name) {
+// Returns the new item, or null if the name was blank.
+// `details` is optional, and so is everything in it:
+//   { listId, priority, dueDate, dueTime, notes }
+// Missing or invalid values fall back to the defaults (active list, no priority, no date, no notes).
+function addItem(name, details = {}) {
   const trimmed = name.trim();
   if (!trimmed) return null;
 
+  const dueDate = cleanDate(details.dueDate);
   const item = {
     id: makeId(),
-    listId: getActiveList().id,
+    listId: findList(details.listId) ? details.listId : getActiveList().id,
     name: trimmed,
-    notes: '',
-    priority: 0,     // 0 = none, 1–10 (10 = most important)
-    dueDate: null,   // "YYYY-MM-DD" or null
-    dueTime: null,   // "HH:MM" or null
+    notes: typeof details.notes === 'string' ? details.notes : '',
+    priority: cleanPriority(details.priority || 0),  // 0 = none, 1–10 (10 = most important)
+    dueDate,                                          // "YYYY-MM-DD" or null
+    dueTime: dueDate ? cleanTime(details.dueTime) : null, // "HH:MM" or null (needs a date)
     done: false,
     doneAt: null,
     createdAt: Date.now(),
