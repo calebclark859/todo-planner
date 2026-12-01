@@ -16,12 +16,65 @@
   --accent-soft: rgba(168, 74, 40, 0.13);  /* tinted backgrounds */
   --accent-ring: rgba(168, 74, 40, 0.22);  /* focus glow */
   --accent-tint: rgba(168, 74, 40, 0.07);  /* faint panel tint */
+  --on-accent: #fff;                       /* text on accent-filled buttons */
+
+  /* Just the R G B channels, so each rule can choose its own see-through amount:
+     rgb(var(--ink-rgb) / 0.05). Hover tints use ink; shadows use shadow. */
+  --ink-rgb: 46 38 32;
+  --shadow-rgb: 46 38 32;
+
+  --grip: #B9A585;           /* ⋮⋮ drag handles */
+  --dashed: #C9B79C;         /* "+ New list" dashed border */
+  --picked-bg: #F1E6D3;      /* chosen emoji in the picker */
+  --picked-border: #B9A585;
+  --overdue-bg: rgba(163, 50, 31, 0.06);
+
+  /* Priority chips: cool/olive (low) → warm terracotta (high) */
+  --chip-none-bg: #EFE8DC;
+  --chip-low-bg: #E2E7D3;  --chip-low-text: #3E4A23;
+  --chip-mid-bg: #F1E3C4;  --chip-mid-text: #6A4A12;
+  --chip-high-bg: #F4D2BF; --chip-high-text: #86361A;
+  --chip-top-bg: #A84A28;  --chip-top-text: #fff;
 
   --radius: 10px;
   --sidebar-width: 250px;
   --font-body: "Source Serif 4", Georgia, "Times New Roman", serif;
   --font-heading: "Fraunces", Georgia, serif;
   --font-hand: "Caveat", "Segoe Print", "Comic Sans MS", cursive;
+}
+
+/* ===== Dark mode: "Night journal" =====
+   theme.js puts data-theme="dark" on <html> (for the Dark setting, or Auto on a
+   dark device). Only the variables change; every rule above and below uses them.
+   List colors are swapped for their lighter partners by ui.js (see LIST_COLORS). */
+:root[data-theme="dark"] {
+  color-scheme: dark;        /* the browser's own controls (date picker, checkboxes, scrollbars) go dark too */
+  --paper: #1F1914;
+  --panel: #272019;
+  --surface: #2B231C;
+  --text: #EEE4D4;
+  --muted: #A99B88;
+  --line: #3A3027;
+  --line-dashed: #3A3027;
+  --input-border: #4D4034;
+  --danger: #F0937A;
+
+  --accent: #E39272;
+  --on-accent: #1F1914;      /* accents are light in dark mode, so their text is dark */
+  --ink-rgb: 238 228 212;    /* hover tints lighten instead of darken */
+  --shadow-rgb: 0 0 0;
+
+  --grip: #8C7B67;
+  --dashed: #5A4B3D;
+  --picked-bg: #3A3027;
+  --picked-border: #8C7B67;
+  --overdue-bg: rgba(240, 147, 122, 0.08);
+
+  --chip-none-bg: #3A3027;
+  --chip-low-bg: rgba(179, 194, 122, 0.18);  --chip-low-text: #C9D69A;
+  --chip-mid-bg: rgba(221, 176, 101, 0.18);  --chip-mid-text: #E8C88E;
+  --chip-high-bg: rgba(227, 146, 114, 0.2);  --chip-high-text: #F0AE92;
+  --chip-top-bg: #E39272;                    --chip-top-text: #1F1914;
 }
 
 /* Make the `hidden` attribute always win, even over display:flex below */
@@ -74,7 +127,7 @@ input[type="range"] { accent-color: var(--accent); }
   border: none;
   border-radius: 8px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 600;
 }
 .btn-outline {
@@ -105,7 +158,8 @@ input[type="range"] { accent-color: var(--accent); }
   font-weight: 600;
   letter-spacing: -0.01em;
 }
-.today-label { margin-left: auto; font-size: 14px; color: var(--muted); }
+.today-label { margin-left: auto; font-size: 14px; color: var(--muted); white-space: nowrap; }
+.today-short { display: none; } /* phones swap to the short date (see the @media rule below) */
 
 .menu-toggle {
   display: none; /* shown on small screens only */
@@ -149,7 +203,7 @@ input[type="range"] { accent-color: var(--accent); }
   background: none;
   text-align: left;
 }
-.list-nav-item:hover { background: rgba(46, 38, 32, 0.05); }
+.list-nav-item:hover { background: rgb(var(--ink-rgb) / 0.05); }
 .list-nav-emoji { font-size: 18px; }
 .list-nav-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .list-nav-count { font-size: 13px; color: var(--muted); min-width: 16px; text-align: right; }
@@ -180,11 +234,11 @@ input[type="range"] { accent-color: var(--accent); }
   color: var(--muted);
   font-size: 13px;
 }
-.new-group-button:hover { background: rgba(46, 38, 32, 0.05); color: var(--text); }
+.new-group-button:hover { background: rgb(var(--ink-rgb) / 0.05); color: var(--text); }
 
 /* A list row: <li> = [grip][open-list button]. The row (not the button) is tinted. */
 .nav-row { display: flex; align-items: center; border-radius: var(--radius); }
-.nav-row:hover { background: rgba(46, 38, 32, 0.05); }
+.nav-row:hover { background: rgb(var(--ink-rgb) / 0.05); }
 .nav-row.is-current { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .nav-row.is-current .list-nav-bar { visibility: hidden; }
 .nav-open {
@@ -216,7 +270,7 @@ input[type="range"] { accent-color: var(--accent); }
   border: none;
   border-radius: 6px;
   background: none;
-  color: #B9A585;
+  color: var(--grip);
   cursor: grab;
   touch-action: none;
   opacity: 0;
@@ -228,7 +282,7 @@ input[type="range"] { accent-color: var(--accent); }
 /* A group: header + its indented rows with a faint guide line */
 .nav-group { display: flex; flex-direction: column; gap: 2px; }
 .group-head { display: flex; align-items: center; min-height: 40px; border-radius: 8px; }
-.group-head:hover { background: rgba(46, 38, 32, 0.05); }
+.group-head:hover { background: rgb(var(--ink-rgb) / 0.05); }
 .group-toggle {
   flex: 1;
   min-width: 0;
@@ -272,7 +326,7 @@ input[type="range"] { accent-color: var(--accent); }
   opacity: 0;
 }
 .group-menu-button:hover,
-.group-menu-button[aria-expanded="true"] { background: rgba(46, 38, 32, 0.08); }
+.group-menu-button[aria-expanded="true"] { background: rgb(var(--ink-rgb) / 0.08); }
 .group-head:hover .group-menu-button,
 .group-menu-button:focus-visible,
 .group-menu-button[aria-expanded="true"] { opacity: 1; }
@@ -305,10 +359,11 @@ input[type="range"] { accent-color: var(--accent); }
   text-transform: uppercase;
 }
 
-/* The shared ⋯ menu (positioned by ui.js next to the clicked button) */
-.group-menu {
+/* Pop-up menus: the group ⋯ menu and the theme menu share this look.
+   Positioned by ui.js (placePopup) just below the button that opened them. */
+.popup-menu {
   position: fixed;
-  z-index: 30; /* above the phone sidebar (20) */
+  z-index: 35; /* above the phone sidebar (20) and the edit panel (30) */
   min-width: 180px;
   padding: 6px;
   display: flex;
@@ -316,9 +371,9 @@ input[type="range"] { accent-color: var(--accent); }
   background: var(--surface);
   border: 1px solid var(--input-border);
   border-radius: var(--radius);
-  box-shadow: 0 8px 20px rgba(46, 38, 32, 0.12);
+  box-shadow: 0 8px 20px rgb(var(--shadow-rgb) / 0.12);
 }
-.group-menu button {
+.popup-menu button {
   min-height: 38px;
   padding: 8px 10px;
   border: none;
@@ -327,8 +382,39 @@ input[type="range"] { accent-color: var(--accent); }
   font-size: 14px;
   text-align: left;
 }
-.group-menu button:hover { background: rgba(46, 38, 32, 0.05); }
-.group-menu .btn-danger-text { color: var(--danger); }
+.popup-menu button:hover { background: rgb(var(--ink-rgb) / 0.05); }
+.popup-menu .btn-danger-text { color: var(--danger); }
+.popup-menu-title {
+  margin: 4px 10px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Theme menu rows: [icon] label ........ ✓ (the check shows on the current setting) */
+.theme-menu { min-width: 210px; }
+.theme-menu button { display: flex; align-items: center; gap: 10px; }
+.theme-check { margin-left: auto; color: var(--accent); visibility: hidden; }
+.theme-menu button[aria-pressed="true"] .theme-check { visibility: visible; }
+
+/* Header button that opens the theme menu; its icon shows the current setting */
+.theme-button {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+.theme-button:hover { background: rgb(var(--ink-rgb) / 0.05); }
+.theme-button[aria-expanded="true"] { border-color: var(--accent); }
 
 /* While dragging (classes added by drag.js) */
 .drag-float {
@@ -340,7 +426,7 @@ input[type="range"] { accent-color: var(--accent); }
   background: var(--surface);
   border: 1px solid var(--input-border);
   border-radius: var(--radius);
-  box-shadow: 0 10px 24px rgba(46, 38, 32, 0.18);
+  box-shadow: 0 10px 24px rgb(var(--shadow-rgb) / 0.18);
   transform: rotate(-1.5deg);
 }
 .drag-float .drag-grip { opacity: 1; color: var(--text); }
@@ -388,7 +474,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .new-list-form input {
   width: 100%;
   padding: 9px 10px;
-  border: 1px dashed #C9B79C;
+  border: 1px dashed var(--dashed);
   border-radius: var(--radius);
   background: transparent;
 }
@@ -417,7 +503,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   font-size: 14px;
   text-align: left;
 }
-.backup-button:hover { background: rgba(46, 38, 32, 0.05); color: var(--text); }
+.backup-button:hover { background: rgb(var(--ink-rgb) / 0.05); color: var(--text); }
 
 /* Emoji + color picker (used in the New list form and the Style panel) */
 .style-picker { display: flex; flex-direction: column; gap: 10px; }
@@ -431,7 +517,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   font-size: 17px;
   line-height: 1;
 }
-.emoji-option[aria-pressed="true"] { background: #F1E6D3; border-color: #B9A585; }
+.emoji-option[aria-pressed="true"] { background: var(--picked-bg); border-color: var(--picked-border); }
 .color-option {
   width: 28px;
   height: 28px;
@@ -489,7 +575,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   color: var(--muted);
   font-size: 14px;
 }
-.list-actions button:hover { background: rgba(46, 38, 32, 0.05); }
+.list-actions button:hover { background: rgb(var(--ink-rgb) / 0.05); }
 
 .style-panel {
   display: flex;
@@ -578,7 +664,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 /* The task open in the edit panel */
 /* Overdue tasks: faint red tint + warning mark. Placed BEFORE .is-editing so
    that, at equal specificity, the "being edited" style wins. */
-.item.is-overdue { background: rgba(163, 50, 31, 0.06); border-radius: var(--radius); }
+.item.is-overdue { background: var(--overdue-bg); border-radius: var(--radius); }
 .overdue-mark { display: inline-flex; color: var(--danger); flex-shrink: 0; }
 
 .item.is-editing {
@@ -641,11 +727,11 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   font-weight: 600;
   flex-shrink: 0;
 }
-.chip.p-none { background: #EFE8DC; color: var(--muted); }
-.chip.p-low  { background: #E2E7D3; color: #3E4A23; }
-.chip.p-mid  { background: #F1E3C4; color: #6A4A12; }
-.chip.p-high { background: #F4D2BF; color: #86361A; }
-.chip.p-top  { background: #A84A28; color: #fff; }
+.chip.p-none { background: var(--chip-none-bg); color: var(--muted); }
+.chip.p-low  { background: var(--chip-low-bg); color: var(--chip-low-text); }
+.chip.p-mid  { background: var(--chip-mid-bg); color: var(--chip-mid-text); }
+.chip.p-high { background: var(--chip-high-bg); color: var(--chip-high-text); }
+.chip.p-top  { background: var(--chip-top-bg); color: var(--chip-top-text); }
 
 .item.is-done .item-name { text-decoration: line-through; color: var(--muted); }
 
@@ -672,7 +758,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   background-color: var(--panel);
   background-image: linear-gradient(var(--accent-tint), var(--accent-tint)); /* tint layered over the cream */
   border-left: 1px solid var(--line);
-  box-shadow: -4px 0 16px rgba(46, 38, 32, 0.08);
+  box-shadow: -4px 0 16px rgb(var(--shadow-rgb) / 0.08);
   padding: 24px;
   overflow-y: auto;
 }
@@ -731,7 +817,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   border: none;
   border-radius: 999px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 12px;
   font-weight: 700;
   line-height: 1;
@@ -746,7 +832,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   padding: 0 10px;
   border-radius: 8px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 18px;
   font-weight: 600;
 }
@@ -788,6 +874,8 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   }
 
   .app-header { padding: 12px 16px; }
+  .today-long { display: none; }
+  .today-short { display: inline; }
   .menu-toggle { display: inline-block; }
   .app-main { padding: 20px 16px 40px; }
   .list-title { font-size: 42px; }
@@ -811,7 +899,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
     position: fixed;
     inset: 0;
     z-index: 15;
-    background: rgba(46, 38, 32, 0.35);
+    background: rgb(var(--shadow-rgb) / 0.35);
   }
 
   .edit-panel { width: 100%; border-left: none; }

@@ -48,6 +48,7 @@ AIProject-planner/
 ├── styles.css        All styling, including the mobile layout
 ├── ROADMAP.md        This file
 └── js/
+    ├── theme.js      Light/dark mode; loaded in <head> so dark mode never flashes white
     ├── storage.js    Save/load localStorage, data migration, export/import
     ├── state.js      The data in memory + operations (add, edit, delete, toggle…)
     ├── dates.js      Pure due-date helpers: parsing, labels, sorting (Milestone 2)
@@ -232,11 +233,29 @@ Each improvement gets the same design phase as Milestones 3–4 (short interview
 - [x] Drag lists and groups (mouse and touch), keyboard nudge, Style → Group menu
 - [x] Tested in a real browser: migration, drag into/out of groups, group drag, touch drag at phone width
 
-### 2. Detailed add + year fix (planned)
+### 2. Dark mode (branch `dark-mode`)
+
+**Chosen design: A's "Night journal" mood + C's header menu**
+- Warm dark-brown "leather notebook" page with cream text, the same fonts and layout as light mode.
+- A **moon / sun / half-circle button** in the header (top-right) opens an **Appearance** menu: *Match device* (default), *Light*, *Dark*. It uses the same pop-up style as the group ⋯ menu. The choice is remembered on this device.
+- *Match device* follows the device's setting live, even if it changes while the app is open.
+- The open list's color themes the page exactly as in light mode, using a **lighter partner** of each list color (stored next to it in `LIST_COLORS`). To-do next's ink accent turns cream.
+- Priority chips become soft tints on dark; the top chip stays solid terracotta.
+
+**How it works:** `theme.js` runs in `<head>`, before the page is drawn, and sets `<html data-theme="light|dark">`. Every color in `styles.css` is a CSS variable, and one `[data-theme="dark"]` block swaps their values. List colors are painted by JavaScript, so `shownColor()` in `ui.js` picks the right version.
+
+**Data:** no change. The setting is a device preference (`localStorage` key `planner-theme`), not planner data, so it isn't in backups.
+
+**Concepts you'll learn:** CSS custom properties as a theme switch, `prefers-color-scheme` and `matchMedia`, `color-scheme`, avoiding a flash of the wrong theme, contrast ratios (including see-through colors blended over the page), regression testing.
+
+- [x] Design interview + 3 mockups; Night journal + C's menu chosen
+- [x] Every hard-coded color turned into a variable; dark values contrast-checked (all text ≥ 4.5:1)
+- [x] Regression test: every element's colors in light mode are identical to before
+- [x] Tested: device switching, saved choice after reload, menu keyboard/Escape, phone width
+
+### 3. Detailed add + year fix (planned)
 - Optional priority, due date/time, and notes when adding a task (quick-add with Enter still works)
 - Cap the due-date year at 4 digits
-
-### 3. Dark mode (planned, last, so it styles everything above)
 
 ## Deferred ideas
 

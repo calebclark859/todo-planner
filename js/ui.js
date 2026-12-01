@@ -67,10 +67,16 @@ const els = {
   groupMenuDelete: document.getElementById('group-menu-delete'),
   styleGroupField: document.getElementById('style-group-field'),
   styleGroup: document.getElementById('style-group'),
+  // Light / dark mode
+  themeButton: document.getElementById('theme-button'),
+  themeMenu: document.getElementById('theme-menu'),
 };
 
-// To-do next mixes every list, so it uses a neutral "ink" accent instead of a list color.
-const NEXT_ACCENT = '#2E2620';
+// To-do next mixes every list, so it uses a neutral "ink" accent instead of a
+// list color: the page's own text color (dark ink in light mode, cream in dark mode).
+function nextAccent() {
+  return isDarkTheme() ? '#EEE4D4' : '#2E2620';
+}
 
 // ===== Theme =====
 
@@ -80,19 +86,87 @@ function hexToRgba(hex, alpha) {
   return 'rgba(' + ((n >> 16) & 255) + ', ' + ((n >> 8) & 255) + ', ' + (n & 255) + ', ' + alpha + ')';
 }
 
-// Re-theme the whole page by changing a few CSS variables.
-// Every rule in styles.css that uses var(--accent…) updates instantly.
-function applyAccent(color) {
-  const root = document.documentElement.style;
-  root.setProperty('--accent', color);
-  root.setProperty('--accent-soft', hexToRgba(color, 0.13));
-  root.setProperty('--accent-ring', hexToRgba(color, 0.22));
-  root.setProperty('--accent-tint', hexToRgba(color, 0.07));
+// A list's color as it should appear right now. Saved colors are dark (made for
+// the light page); in dark mode each one is swapped for its lighter partner.
+// A color that isn't one of ours (possible from an imported file) is mixed
+// halfway toward white instead, so it's still readable on the dark page.
+function shownColor(hex) {
+  if (!isDarkTheme()) return hex;
+  const match = LIST_COLORS.find(c => c.value.toLowerCase() === hex.toLowerCase());
+  if (match) return match.dark;
+  const n = parseInt(hex.slice(1), 16);
+  const lighten = channel => Math.round(channel + (255 - channel) * 0.5).toString(16).padStart(2, '0');
+  return '#' + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(lighten).join('');
 }
 
+// Re-theme the whole page by changing a few CSS variables.
+// Every rule in styles.css that uses var(--accent…) updates instantly.
+// (Callers pass a color that's already right for the current mode.)
+function applyAccent(color) {
+  const dark = isDarkTheme();
+  const root = document.documentElement.style;
+  root.setProperty('--accent', color);
+  root.setProperty('--accent-soft', hexToRgba(color, dark ? 0.16 : 0.13)); // a touch stronger on dark
+  root.setProperty('--accent-ring', hexToRgba(color, 0.22));
+  root.setProperty('--accent-tint', hexToRgba(color, dark ? 0.06 : 0.07));
+}
+
+// The sun / moon / half-circle icons (fixed strings, safe for innerHTML).
+const THEME_ICONS = {
+  auto: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' +
+        '<circle cx="12" cy="12" r="8"></circle><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"></path></svg>',
+  light: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">' +
+         '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>',
+  dark: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"></path></svg>',
+};
+const THEME_NAMES = { auto: 'Match device', light: 'Light', dark: 'Dark' };
+
+// The header button shows the current SETTING (so "Match device" looks different
+// from a forced Dark), and the menu ticks it.
+function renderThemeControl(setting) {
+  els.themeButton.innerHTML = THEME_ICONS[setting];
+  els.themeButton.setAttribute('aria-label', 'Appearance: ' + THEME_NAMES[setting]);
+  els.themeButton.title = 'Appearance: ' + THEME_NAMES[setting];
+  els.themeMenu.querySelectorAll('[data-theme-setting]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.themeSetting === setting));
+  });
+}
+
+function openThemeMenu() {
+  placePopup(els.themeMenu, els.themeButton.getBoundingClientRect());
+  els.themeButton.setAttribute('aria-expanded', 'true');
+  // Start keyboard focus on the current choice
+  (els.themeMenu.querySelector('[aria-pressed="true"]') || els.themeMenu.querySelector('button')).focus();
+}
+
+function closeThemeMenu() {
+  els.themeMenu.hidden = true;
+  els.themeButton.setAttribute('aria-expanded', 'false');
+}
+
+function isThemeMenuOpen() {
+  return !els.themeMenu.hidden;
+}
+
+// Show a pop-up menu just below a button, right edges lined up, kept on screen.
+function placePopup(menu, buttonRect) {
+  menu.hidden = false; // must be visible to measure its width
+  menu.style.top = (buttonRect.bottom + 4) + 'px';
+  menu.style.left = Math.max(8, buttonRect.right - menu.offsetWidth) + 'px';
+}
+
+// Two versions of the date; styles.css shows the short one on phones,
+// where the header also has to fit the ☰ and theme buttons.
 function renderToday(now) {
-  els.todayLabel.textContent = new Date(now).toLocaleDateString(undefined,
-    { weekday: 'long', month: 'long', day: 'numeric' });
+  const date = new Date(now);
+  const long = document.createElement('span');
+  long.className = 'today-long';
+  long.textContent = date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  const short = document.createElement('span');
+  short.className = 'today-short';
+  short.textContent = date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  els.todayLabel.replaceChildren(long, short);
 }
 
 // ===== Emoji + color picker =====
@@ -122,8 +196,7 @@ function buildPicker(container) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'color-option';
-    button.dataset.color = color.value;
-    button.style.background = color.value;
+    button.dataset.color = color.value; // always the SAVED color (that's what gets stored)
     button.title = color.name;
     button.setAttribute('aria-label', color.name);
     button.setAttribute('aria-pressed', 'false');
@@ -131,6 +204,14 @@ function buildPicker(container) {
   });
 
   container.append(emojiRow, colorRow);
+  paintSwatches(container);
+}
+
+// Color the swatches for the current mode (called again when the mode changes).
+function paintSwatches(container) {
+  container.querySelectorAll('[data-color]').forEach(button => {
+    button.style.background = shownColor(button.dataset.color);
+  });
 }
 
 // Highlight the chosen emoji and color. `style` is { emoji, color }.
@@ -202,7 +283,7 @@ function createListRow(list, activeId, items) {
   // Small bar in the list's own color (hidden by CSS for the selected list)
   const bar = document.createElement('span');
   bar.className = 'list-nav-bar';
-  bar.style.background = list.color;
+  bar.style.background = shownColor(list.color);
   bar.setAttribute('aria-hidden', 'true');
 
   button.append(emoji, name, count, bar);
@@ -313,11 +394,7 @@ function focusGroupToggle(groupId) {
 
 function openGroupMenu(groupId, buttonRect) {
   els.groupMenu.dataset.groupId = groupId;
-  els.groupMenu.hidden = false;
-  // Line its right edge up with the ⋯ button, just below it (kept on screen).
-  const width = els.groupMenu.offsetWidth;
-  els.groupMenu.style.top = (buttonRect.bottom + 4) + 'px';
-  els.groupMenu.style.left = Math.max(8, buttonRect.right - width) + 'px';
+  placePopup(els.groupMenu, buttonRect);
   els.groupMenuRename.focus();
 }
 
@@ -486,7 +563,7 @@ function createItemElement(item, now, isEditing, list) {
     tag.className = 'item-list-tag';
     const bar = document.createElement('span');
     bar.className = 'item-list-bar';
-    bar.style.background = list.color;
+    bar.style.background = shownColor(list.color);
     const name = document.createElement('span');
     name.className = 'item-list-tag-name';
     name.textContent = list.name;

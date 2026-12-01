@@ -21,7 +21,7 @@ function render() {
   setViewMode(uiState.view);
 
   if (uiState.view === 'next') {
-    applyAccent(NEXT_ACCENT);                    // neutral ink: To-do next mixes every list
+    applyAccent(nextAccent());                   // neutral ink: To-do next mixes every list
     renderSidebar(getSidebarTree(), null, appData.items, uiState); // null = no list is selected
     // Not searching: only urgent tasks. Searching: every unfinished task, so the
     // search really covers all lists (non-urgent matches land in "Later / no date").
@@ -30,7 +30,7 @@ function render() {
   } else {
     const active = getActiveList();
     const items = getItemsForList(active.id);
-    applyAccent(active.color);                   // the open list's color themes the page
+    applyAccent(shownColor(active.color));       // the open list's color themes the page
     renderSidebar(getSidebarTree(), active.id, appData.items, uiState);
     renderListHeader(active, lists.length > 1, items);
     if (isStylePanelOpen()) {          // keep its Group menu in step with renamed/new groups
@@ -421,6 +421,37 @@ els.importFile.addEventListener('change', async () => {
   render();
 });
 
+// ===== Light / dark mode =====
+
+// Everything that depends on the mode, refreshed in one place.
+// (CSS handles most of it through variables; list colors are set by JS, so redraw.)
+function onThemeChanged() {
+  applyTheme();
+  renderThemeControl(getThemeSetting());
+  paintSwatches(els.newListPicker);
+  paintSwatches(els.stylePicker);
+  render();
+}
+
+els.themeButton.addEventListener('click', () => {
+  if (isThemeMenuOpen()) closeThemeMenu();
+  else openThemeMenu();
+});
+
+els.themeMenu.addEventListener('click', event => {
+  const choice = event.target.closest('[data-theme-setting]');
+  if (!choice) return;
+  saveThemeSetting(choice.dataset.themeSetting);
+  closeThemeMenu();
+  onThemeChanged();
+  els.themeButton.focus();
+});
+
+// "Match device": follow the device live if it switches (e.g. at sunset).
+darkQuery.addEventListener('change', () => {
+  if (getThemeSetting() === 'auto') onThemeChanged();
+});
+
 // ===== Mobile menu =====
 
 els.menuToggle.addEventListener('click', () => {
@@ -433,6 +464,7 @@ els.backdrop.addEventListener('click', () => setSidebarOpen(false));
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return;
   if (isDragging()) cancelDrag();
+  else if (isThemeMenuOpen()) { closeThemeMenu(); els.themeButton.focus(); }
   else if (uiState.renamingGroupId) endGroupRename(false, true);
   else if (isGroupMenuOpen()) closeGroupMenu();
   else if (isRenaming()) endRename();
@@ -449,13 +481,17 @@ document.addEventListener('click', (event) => {
     closeNotesBox();
   }
   // Same for the group ⋯ menu (its own ⋯ button toggles it instead).
-  if (!event.target.closest('.group-menu') && !event.target.closest('.group-menu-button')) {
+  if (!event.target.closest('#group-menu') && !event.target.closest('.group-menu-button')) {
     closeGroupMenu();
+  }
+  if (!event.target.closest('#theme-menu') && !event.target.closest('#theme-button')) {
+    closeThemeMenu();
   }
 });
 
 // ===== Start the app =====
 
+renderThemeControl(getThemeSetting());
 buildPicker(els.newListPicker);
 buildPicker(els.stylePicker);
 markPicked(els.newListPicker, uiState.newListStyle);

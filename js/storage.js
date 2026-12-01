@@ -1,18 +1,23 @@
 // storage.js: everything about saving and loading data.
 // No other file touches localStorage directly; they call these functions.
+// (One exception: theme.js saves the light/dark preference itself, because it
+// has to run in <head>, before this file has loaded.)
 
 const STORAGE_KEY = 'planner-data';
 const CURRENT_VERSION = 4;
 
-// List colors. Each is dark enough for white button text to stay readable
+// List colors. `value` is what's saved; it's dark enough for white button text
 // (contrast ratio of at least 4.5:1), since the open list's color themes the buttons.
+// `dark` is the same hue lightened for dark mode, where it's used instead: light
+// enough to read as text on the dark page, and for dark text on dark-mode buttons
+// (every pair checked at 7:1 or better).
 const LIST_COLORS = [
-  { name: 'Terracotta', value: '#A84A28' },
-  { name: 'Olive',      value: '#5E6B2E' },
-  { name: 'Ochre',      value: '#8A6418' },
-  { name: 'Slate blue', value: '#4F6F82' },
-  { name: 'Plum',       value: '#7E4E6E' },
-  { name: 'Pine',       value: '#2F6B5E' },
+  { name: 'Terracotta', value: '#A84A28', dark: '#E39272' },
+  { name: 'Olive',      value: '#5E6B2E', dark: '#B3C27A' },
+  { name: 'Ochre',      value: '#8A6418', dark: '#DDB065' },
+  { name: 'Slate blue', value: '#4F6F82', dark: '#93B8CE' },
+  { name: 'Plum',       value: '#7E4E6E', dark: '#CFA0C0' },
+  { name: 'Pine',       value: '#2F6B5E', dark: '#7CC4B0' },
 ];
 const LIST_EMOJIS = ['📋', '📚', '🏠', '🎬', '🌍', '🛒', '💪', '🎵', '✈️', '🍳', '💼', '🎮'];
 const DEFAULT_EMOJI = LIST_EMOJIS[0];
