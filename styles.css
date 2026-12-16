@@ -301,7 +301,8 @@ input[type="range"] { accent-color: var(--accent); }
   text-transform: uppercase;
 }
 .group-chevron { flex-shrink: 0; color: var(--muted); transition: transform 0.15s ease; }
-.group-toggle[aria-expanded="true"] .group-chevron { transform: rotate(90deg); }
+.group-toggle[aria-expanded="true"] .group-chevron,
+.item-toggle[aria-expanded="true"] .group-chevron { transform: rotate(90deg); }
 .group-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .group-count {
   font-size: 12px;
@@ -676,17 +677,18 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 
 .item {
   display: flex;
+  flex-wrap: wrap;      /* lets the steps tray (flex-basis: 100%) drop onto its own line */
   align-items: center;
-  gap: 12px;
+  gap: 0 12px;          /* no gap between the row and the tray; 12px between things in the row */
   min-height: 52px;
   padding: 4px 10px;
   border-bottom: 1px dashed var(--line-dashed);
 }
 .item-check { width: 18px; height: 18px; flex-shrink: 0; }
 
-/* The name is a <button> so it's keyboard-accessible; strip button styling */
+/* The name is a <button> so it's keyboard-accessible; strip button styling.
+   It sits in .item-main (name + progress bar), which is what grows to fill the row. */
 .item-name {
-  flex: 1;
   min-width: 0;
   text-align: left;
   background: none;
@@ -771,6 +773,72 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .chip.p-top  { background: var(--chip-top-bg); color: var(--chip-top-text); }
 
 .item.is-done .item-name { text-decoration: line-through; color: var(--muted); }
+
+/* ===== Sub-tasks (steps) in the list ===== */
+/* ▸ / ▾ beside the checkbox, on every task. The negative margin tucks it a little
+   closer to the checkbox than the usual 12px gap. */
+.item-toggle {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  margin-left: -6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+}
+.item-toggle:hover { background: rgb(var(--ink-rgb) / 0.06); }
+.item-toggle.is-empty { opacity: 0.55; }  /* no steps yet: present, but quiet */
+.item-toggle.is-empty:hover,
+.item-toggle.is-empty:focus-visible { opacity: 1; }
+
+.item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+
+/* Progress: a slim bar plus "2 of 4 steps". Also used (as .steps-bar) in the edit panel. */
+.item-progress { display: flex; align-items: center; gap: 8px; padding-bottom: 4px; }
+.progress-bar {
+  display: block;
+  flex: 0 1 120px;       /* 120px wide, but may shrink (to 40px) on a narrow phone... */
+  min-width: 40px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--chip-none-bg);
+  overflow: hidden;      /* keeps the fill's square end inside the rounded track */
+}
+.progress-fill { display: block; height: 100%; background: var(--accent); transition: width 0.2s ease; }
+.progress-text { font-size: 12px; color: var(--muted); white-space: nowrap; } /* ...so this stays one line */
+.item.is-done .progress-fill { background: var(--muted); }
+
+/* The tinted tray under an expanded task. Negative side margins cancel the row's
+   10px padding so the tint runs edge to edge; padding-left lines the steps up
+   under the task name (10 + 18 checkbox + 12 gap + 18 toggle + 12 gap = 70px).
+   flex-basis 100% only covers the row's CONTENT width, so add back the 2 x 10px padding. */
+.item-steps {
+  flex-basis: calc(100% + 20px);
+  margin: 4px -10px -4px;
+  padding: 10px 14px 12px 70px;
+  background: var(--accent-tint);
+  border-top: 1px solid var(--line);
+}
+.step-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.step label { display: flex; align-items: center; gap: 10px; font-size: 15px; cursor: pointer; overflow-wrap: anywhere; }
+.step input { width: 17px; height: 17px; margin: 0; flex-shrink: 0; }
+.step.is-done span { text-decoration: line-through; color: var(--muted); }
+.step-add { display: flex; gap: 8px; margin-top: 10px; max-width: 420px; }
+.step-add-input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 14px;
+}
+.step-add-button { min-height: 36px; padding: 0 16px; }
 
 .empty-message { color: var(--muted); text-align: center; padding: 1.5rem 0; margin: 0; }
 
@@ -884,6 +952,48 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .score-line { display: flex; justify-content: space-between; gap: 12px; }
 .score-total { font-weight: 600; padding-top: 4px; border-top: 1px solid var(--line); }
 .score-legend { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+
+/* Steps section: "Steps ... 2/4", the bar, then rows of [⋮⋮][✓][name][×] */
+.steps-label { font-weight: 600; font-size: 13px; }
+.steps-count { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* flex: none undoes .progress-bar's "flex: 0 1 120px": the panel is a COLUMN flexbox,
+   where flex-basis would set the bar's height, not its width. */
+.steps-bar { flex: none; width: 100%; height: 6px; margin: 2px 0 4px; }
+.step-editor { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.step-edit-row { display: flex; align-items: center; gap: 6px; }
+/* Unlike the sidebar, dragging is the only way to reorder steps with a mouse,
+   so the grip is always faintly shown (not hidden until hover). */
+.step-edit-row > .drag-grip { opacity: 0.6; }
+.step-edit-row:hover > .drag-grip,
+.step-edit-row > .drag-grip:focus-visible { opacity: 1; }
+.drag-float.step-edit-row { padding: 4px 8px 4px 0; }
+.step-edit-check { width: 17px; height: 17px; margin: 0; flex-shrink: 0; }
+/* "input." makes this outrank `.edit-form input[type="text"]` above (same specificity, later wins) */
+.edit-form input.step-edit-name { flex: 1; min-width: 0; padding: 6px 10px; }
+.step-delete {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+}
+.step-delete:hover { color: var(--danger); background: rgb(var(--ink-rgb) / 0.06); }
+.add-step {               /* A's dashed "+ Add step" */
+  align-self: flex-start;
+  margin-top: 4px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px dashed var(--dashed);
+  border-radius: 8px;
+  background: none;
+  color: var(--accent);
+  font-size: 14px;
+}
+.add-step:hover { background: var(--accent-soft); }
 
 .edit-actions { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
 .edit-actions #edit-cancel {

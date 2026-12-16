@@ -54,7 +54,7 @@ AIProject-planner/
     ├── dates.js      Pure due-date helpers: parsing, labels, sorting (Milestone 2)
     ├── score.js      Pure ranking functions (Milestone 4)
     ├── ui.js         Functions that draw the page from the data
-    ├── drag.js       Drag-to-reorder for the sidebar (Pointer Events; after Milestone 4)
+    ├── drag.js       Drag-to-reorder for the sidebar and the edit panel's steps (Pointer Events)
     └── app.js        Startup + connecting clicks/keys to actions
 ```
 
@@ -64,15 +64,16 @@ AIProject-planner/
 
 ```js
 {
-  version: 4,
+  version: 5,
   lists: [{ id, name, emoji, color, createdAt }],
   groups: [{ id, name, listIds, createdAt }],   // listIds = the lists inside, in order
   order: [id, ...],                              // sidebar top level: loose list ids + group ids, mixed
-  items: [{ id, listId, name, priority, dueDate, dueTime, notes, done, doneAt, createdAt }]
+  items: [{ id, listId, name, priority, dueDate, dueTime, notes, done, doneAt, createdAt,
+            subtasks: [{ id, name, done }] }]        // steps, in display order (one level only)
 }
 ```
 
-The `version` number matters. Each milestone changes the data's shape, so `storage.js` has a `migrate()` function that upgrades older saved data step by step (v1 → v2 → v3 → v4). Upgrading the app never loses your lists.
+The `version` number matters. Each milestone changes the data's shape, so `storage.js` has a `migrate()` function that upgrades older saved data step by step (v1 → v2 → v3 → v4 → v5). Upgrading the app never loses your lists.
 
 ---
 
@@ -272,9 +273,25 @@ Each improvement gets the same design phase as Milestones 3–4 (short interview
 - [x] Detailed add in lists and To-do next, light and dark mode
 - [x] Regression test: light-mode colors of every existing element unchanged
 
+### 4. Sub-tasks / steps (branch `sub-tasks`)
+
+**Chosen design: "B · Progress bar", mixed with A**
+- A task with steps shows a **▸ / ▾ toggle right beside its checkbox** (from A) and a **slim progress bar** under its name: "2 of 4 steps" (from B). Every task has the toggle (fainter until it has steps), so a first step can be added inline; the bar only appears once there are steps.
+- Expanding opens a **tinted tray** under the task: a checkbox per step, then a "New step" box with an **Add** button. Ticking or adding here saves immediately.
+- The **edit panel** has a **Steps** section: a **2/4** counter, the progress bar, and rows of ⋮⋮ grip, checkbox, name and ×. **Drag the grip** to reorder (or focus it and press ↑ / ↓). A dashed **+ Add step** button (from A) adds a row; Enter in a step's name adds the next one. Panel changes are a draft, kept by **Save** and thrown away by **Cancel**, like the other fields.
+- Finishing every step does **not** finish the task: the bar just fills up. One level only (steps don't have steps).
+- Search also matches step names. Which tasks are expanded isn't saved; everything starts collapsed.
+
+**Data:** version 5. Each item gains `subtasks: [{ id, name, done }]`. `migrate()` gives old tasks an empty list, and `cleanSubtasks()` repairs anything odd on load, import and Save (blank names dropped, missing or repeated ids replaced).
+
+**Concepts you'll learn:** a draft copy vs. saved data (and keeping the two in sync), generalizing existing code (`drag.js` now drags any flat list via a lookup table), options objects instead of long argument lists, why `cloneNode` doesn't copy typed text, flexbox main-axis gotchas.
+
+- [x] Design interview + 3 mockups; "B" chosen with A's toggle position and add button, and drag to reorder
+- [x] Automated browser test: v4 → v5 migration, panel add/Enter/Save/Cancel, drag + keyboard reorder, inline tick/add, panel stays in sync with inline changes, search by step
+- [x] Checked in light and dark mode and at phone width
+
 ## Deferred ideas
 
 - Tags (e.g. `#school`) that work across lists
-- Subtasks / checklists inside an item
 - Recurring tasks ("every Monday")
 - Browser notifications for upcoming due dates

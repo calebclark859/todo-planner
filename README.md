@@ -8,7 +8,9 @@ This project was made as a University project at BYU, built using Claude AI, for
 
 ## How to run
 
-Download or clone the repo, then open `index.html` in any modern browser. Your data is saved in that browser's local storage.
+**Live app:** https://calebclark859.github.io/todo-planner/ (hosted with GitHub Pages from the `main` branch).
+
+Or download or clone the repo, then open `index.html` in any modern browser. Either way, your data is saved in that browser's local storage, so it stays on your device.
 
 ## Progress
 

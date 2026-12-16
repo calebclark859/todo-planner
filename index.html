@@ -252,6 +252,16 @@
       <label for="edit-notes">Notes</label>
       <textarea id="edit-notes" rows="5" placeholder="Details, links, ideas…"></textarea>
 
+      <!-- Steps (sub-tasks): drawn by renderStepEditor() in ui.js. Changes here are a draft,
+           saved with the Save button like every other field in this panel. -->
+      <div class="field-row steps-head">
+        <span id="steps-label" class="steps-label">Steps</span>
+        <span id="steps-count" class="steps-count"></span>
+      </div>
+      <span id="steps-bar" class="progress-bar steps-bar" aria-hidden="true"><span id="steps-fill" class="progress-fill"></span></span>
+      <ul id="step-editor" class="step-editor" aria-labelledby="steps-label"></ul>
+      <button type="button" id="add-step" class="add-step">+ Add step</button>
+
       <div class="edit-actions">
         <button type="submit" class="btn-accent">Save</button>
         <button type="button" id="edit-cancel">Cancel</button>

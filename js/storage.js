@@ -4,7 +4,7 @@
 // has to run in <head>, before this file has loaded.)
 
 const STORAGE_KEY = 'planner-data';
-const CURRENT_VERSION = 4;
+const CURRENT_VERSION = 5;
 
 // List colors. `value` is what's saved; it's dark enough for white button text
 // (contrast ratio of at least 4.5:1), since the open list's color themes the buttons.
@@ -51,6 +51,23 @@ function cleanTime(value) {
 function cleanPriority(value) {
   const n = Math.round(Number(value));
   return Number.isFinite(n) ? Math.min(10, Math.max(0, n)) : 0;
+}
+
+// Sub-tasks ("steps") are a checklist inside a task: [{ id, name, done }], in display order.
+// This cleans any array into that shape: non-objects and blank names are dropped,
+// names are trimmed and capped at 200 characters (like task names), and a missing or
+// repeated id gets a fresh one. Used when loading/importing AND when the edit panel saves.
+function cleanSubtasks(value) {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set();
+  return value
+    .filter(sub => sub && typeof sub.name === 'string' && sub.name.trim())
+    .map(sub => {
+      let id = typeof sub.id === 'string' && sub.id ? sub.id : makeId();
+      if (seen.has(id)) id = makeId();
+      seen.add(id);
+      return { id, name: sub.name.trim().slice(0, 200), done: sub.done === true };
+    });
 }
 
 function makeList(name, emoji = DEFAULT_EMOJI, color = LIST_COLORS[0].value) {
@@ -147,6 +164,11 @@ function migrate(data) {
     };
   }
 
+  // v4 → v5: sub-tasks. Every existing task starts with an empty checklist.
+  if (data.version === 4) {
+    data = { ...data, version: 5, items: data.items.map(item => ({ ...item, subtasks: [] })) };
+  }
+
   if (data.version !== CURRENT_VERSION || !Array.isArray(data.lists)) {
     throw new Error('Unknown data version: ' + data.version);
   }
@@ -173,6 +195,7 @@ function migrate(data) {
     item.done = item.done === true;
     if (!item.done || typeof item.doneAt !== 'number') item.doneAt = item.done ? Date.now() : null;
     if (typeof item.createdAt !== 'number') item.createdAt = Date.now();
+    item.subtasks = cleanSubtasks(item.subtasks);
   });
 
   repairSidebar(data, listIds);
