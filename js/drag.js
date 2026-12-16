@@ -1,4 +1,5 @@
-// drag.js: drag-to-reorder for the sidebar, using Pointer Events.
+// drag.js: drag-to-reorder, using Pointer Events. Used by the sidebar (lists and
+// groups) and by the edit panel's Steps checklist.
 // Why Pointer Events and not the built-in HTML drag-and-drop API? The built-in
 // API doesn't work with touchscreens; pointer events handle mouse, touch and pen
 // with the same code.
@@ -11,19 +12,22 @@ const EDGE_SCROLL = 40;   // px from the sidebar's top/bottom edge where it auto
 
 let drag = null; // the drag in progress (or a press that might become one), else null
 
+// Each grip's data-drag kind → the row it moves.
+const DRAG_ROWS = { list: '.nav-row', group: '.nav-group', step: '.step-edit-row' };
+
 function isDragging() {
   return drag !== null && drag.started;
 }
 
-function initSidebarDrag(navEl, onDrop) {
-  navEl.addEventListener('pointerdown', event => {
+function initDragList(container, onDrop) {
+  container.addEventListener('pointerdown', event => {
     const grip = event.target.closest('.drag-grip');
     if (!grip || event.button !== 0) return; // main mouse button, or any touch/pen
     event.preventDefault();                  // no text selection while dragging
     grip.setPointerCapture(event.pointerId); // keep getting moves even off the grip
     drag = {
-      navEl, onDrop, grip,
-      kind: grip.dataset.drag,               // 'list' or 'group'
+      container, onDrop, grip,
+      kind: grip.dataset.drag,               // 'list', 'group' or 'step'
       id: grip.dataset.id,
       pointerId: event.pointerId,
       startX: event.clientX,
@@ -32,8 +36,8 @@ function initSidebarDrag(navEl, onDrop) {
     };
   });
 
-  // While the grip has pointer capture, its events bubble up to navEl as usual.
-  navEl.addEventListener('pointermove', event => {
+  // While the grip has pointer capture, its events bubble up to container as usual.
+  container.addEventListener('pointermove', event => {
     if (!drag || event.pointerId !== drag.pointerId) return;
     if (!drag.started) {
       const moved = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
@@ -46,7 +50,7 @@ function initSidebarDrag(navEl, onDrop) {
     showDropTarget(drag.target);
   });
 
-  navEl.addEventListener('pointerup', event => {
+  container.addEventListener('pointerup', event => {
     if (!drag || event.pointerId !== drag.pointerId) return;
     const finished = drag.started ? drag : null;
     cancelDrag();
@@ -57,19 +61,20 @@ function initSidebarDrag(navEl, onDrop) {
   });
 
   // The browser took the pointer away (e.g. a phone call, or the touch became a scroll).
-  navEl.addEventListener('pointercancel', cancelDrag);
+  container.addEventListener('pointercancel', cancelDrag);
 }
 
 // Turn a press into a real drag: dim the original, and make a floating copy.
 function startDrag() {
   drag.started = true;
-  drag.source = drag.grip.closest(drag.kind === 'group' ? '.nav-group' : '.nav-row');
+  drag.source = drag.grip.closest(DRAG_ROWS[drag.kind]);
   // For a group, only its header floats (the whole block could be very tall).
   const shown = drag.kind === 'group' ? drag.source.querySelector('.group-head') : drag.source;
   const rect = shown.getBoundingClientRect();
 
   drag.offsetY = drag.startY - rect.top; // keep the row under the finger where it was grabbed
   drag.float = shown.cloneNode(true);
+  copyFormValues(shown, drag.float);
   drag.float.classList.add('drag-float');
   drag.float.removeAttribute('hidden');
   drag.float.style.left = rect.left + 'px';
@@ -84,6 +89,17 @@ function startDrag() {
 
   drag.source.classList.add('is-drag-source');
   document.body.classList.add('is-dragging');
+}
+
+// cloneNode copies HTML attributes, but what you've typed into a text box (its
+// .value) and a checkbox's tick (.checked) are live properties, not attributes,
+// so a step row's copy would float by empty. Copy them across by hand.
+function copyFormValues(from, to) {
+  const fromInputs = from.querySelectorAll('input');
+  to.querySelectorAll('input').forEach((input, i) => {
+    input.value = fromInputs[i].value;
+    input.checked = fromInputs[i].checked;
+  });
 }
 
 // Stop and clean up, without dropping (also used by Escape in app.js).
@@ -110,12 +126,13 @@ function isShown(el) {
 // `index` counts positions with the dragged item already taken out, which is
 // exactly what moveList() / moveGroup() in state.js expect.
 function findDropTarget(y) {
-  return drag.kind === 'group' ? findGroupDropTarget(y) : findListDropTarget(y);
+  return drag.kind === 'list' ? findListDropTarget(y) : findFlatDropTarget(y);
 }
 
-// Groups only move along the top level: before or after another top-level entry.
-function findGroupDropTarget(y) {
-  const entries = [...drag.navEl.children].filter(el => el !== drag.source && isShown(el));
+// A flat, one-level list: before or after one of the container's other children.
+// Used for groups (they only move along the sidebar's top level) and for steps.
+function findFlatDropTarget(y) {
+  const entries = [...drag.container.children].filter(el => el !== drag.source && isShown(el));
   for (let i = 0; i < entries.length; i++) {
     const rect = entries[i].getBoundingClientRect();
     if (y < rect.top + rect.height / 2) {
@@ -128,7 +145,7 @@ function findGroupDropTarget(y) {
 
 // Lists can go before/after any list row (loose or in a group), or into a group via its header.
 function findListDropTarget(y) {
-  const targets = [...drag.navEl.querySelectorAll('.nav-row, .group-head')]
+  const targets = [...drag.container.querySelectorAll('.nav-row, .group-head')]
     .filter(el => el !== drag.source && isShown(el));
 
   // The first target whose bottom edge is below the pointer is the one we're over
@@ -148,11 +165,11 @@ function findListDropTarget(y) {
   }
 
   // A list row: before it (top half) or after it (bottom half), in the same container.
-  const container = el.parentElement;                       // #list-nav or a .group-lists <ul>
-  const siblings = [...container.children].filter(c => c !== drag.source);
+  const parent = el.parentElement;                          // #list-nav or a .group-lists <ul>
+  const siblings = [...parent.children].filter(c => c !== drag.source);
   const before = y < rect.top + rect.height / 2;
   return {
-    groupId: container.dataset.groupId || null,
+    groupId: parent.dataset.groupId || null,
     index: siblings.indexOf(el) + (before ? 0 : 1),
     lineEl: el,
     lineAt: before ? 'top' : 'bottom',
@@ -160,12 +177,12 @@ function findListDropTarget(y) {
 }
 
 function topLevelIndexOf(li) {
-  return [...drag.navEl.children].filter(c => c !== drag.source).indexOf(li);
+  return [...drag.container.children].filter(c => c !== drag.source).indexOf(li);
 }
 
 // Below every row: the very end of the top level.
 function topLevelEnd(lastTarget) {
-  const count = [...drag.navEl.children].filter(c => c !== drag.source).length;
+  const count = [...drag.container.children].filter(c => c !== drag.source).length;
   return { groupId: null, index: count, lineEl: lastTarget || null, lineAt: 'bottom', fullWidth: true };
 }
 
@@ -179,7 +196,7 @@ function showDropTarget(target) {
   }
   if (!target.lineEl) { drag.line.hidden = true; return; }
   const rect = target.lineEl.getBoundingClientRect();
-  const box = target.fullWidth ? drag.navEl.getBoundingClientRect() : rect;
+  const box = target.fullWidth ? drag.container.getBoundingClientRect() : rect;
   drag.line.style.left = box.left + 'px';
   drag.line.style.width = box.width + 'px';
   drag.line.style.top = ((target.lineAt === 'top' ? rect.top : rect.bottom) - 1) + 'px';
@@ -190,9 +207,9 @@ function clearDropInto() {
   document.querySelectorAll('.is-drop-into').forEach(el => el.classList.remove('is-drop-into'));
 }
 
-// Near the top/bottom edge of a scrollable sidebar, scroll it a little on each move.
+// Near the top/bottom edge of a scrollable sidebar or edit panel, scroll it a little on each move.
 function autoScroll(y) {
-  const scroller = drag.navEl.closest('.sidebar');
+  const scroller = drag.container.closest('.sidebar, .edit-panel');
   if (!scroller) return;
   const rect = scroller.getBoundingClientRect();
   if (y < rect.top + EDGE_SCROLL) scroller.scrollTop -= 10;

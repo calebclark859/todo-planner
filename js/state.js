@@ -222,6 +222,7 @@ function addItem(name, details = {}) {
     done: false,
     doneAt: null,
     createdAt: Date.now(),
+    subtasks: [],                                     // [{ id, name, done }], see cleanSubtasks()
   };
   appData.items.push(item);
   saveData(appData);
@@ -234,7 +235,35 @@ function updateItem(id, changes) {
   if (!item) return;
   Object.assign(item, changes);
   item.priority = cleanPriority(item.priority);
+  item.subtasks = cleanSubtasks(item.subtasks); // e.g. drops steps left blank in the edit panel
   saveData(appData);
+}
+
+// ===== Sub-tasks (steps) =====
+// One level only: a task has steps, steps don't have steps.
+// Finishing every step does NOT finish the task; the progress bar just fills up.
+
+// Add a step to the end of a task's checklist. Returns it, or null if the name was blank.
+function addSubtask(itemId, name) {
+  const item = findItem(itemId);
+  const trimmed = name.trim();
+  if (!item || !trimmed) return null;
+  const sub = { id: makeId(), name: trimmed.slice(0, 200), done: false };
+  item.subtasks.push(sub);
+  saveData(appData);
+  return sub;
+}
+
+function toggleSubtask(itemId, subId) {
+  const sub = findItem(itemId)?.subtasks.find(s => s.id === subId);
+  if (!sub) return;
+  sub.done = !sub.done;
+  saveData(appData);
+}
+
+// { done, total } for a task's steps, e.g. { done: 2, total: 4 }.
+function getSubtaskProgress(item) {
+  return { done: item.subtasks.filter(s => s.done).length, total: item.subtasks.length };
 }
 
 // Every unfinished task, from every list, that has a score above 0

@@ -10,6 +10,8 @@ const uiState = {
   expandedGroups: new Set(),
   renamingGroupId: null, // the group whose name box is open
   groupDraft: '',        // what's typed in that box so far
+  // Tasks whose steps are showing. Not saved either: every task starts collapsed.
+  expandedItems: new Set(),
 };
 
 function render() {
@@ -26,7 +28,7 @@ function render() {
     // Not searching: only urgent tasks. Searching: every unfinished task, so the
     // search really covers all lists (non-urgent matches land in "Later / no date").
     const pool = uiState.search.trim() ? getUnfinishedItems() : nextItems;
-    renderNextView(pool, lists, now, getEditingId(), uiState.search);
+    renderNextView(pool, lists, now, getEditingId(), uiState.search, uiState.expandedItems);
   } else {
     const active = getActiveList();
     const items = getItemsForList(active.id);
@@ -37,7 +39,7 @@ function render() {
       const group = findGroupOfList(active.id);
       fillGroupSelect(getGroups(), group ? group.id : null);
     }
-    renderItems(items, now, getEditingId(), uiState.search);
+    renderItems(items, now, getEditingId(), uiState.search, uiState.expandedItems);
   }
 }
 
@@ -176,7 +178,7 @@ els.groupMenuDelete.addEventListener('click', () => {
 // ===== Sidebar: reordering =====
 
 // Dragging (drag.js works out where; we just apply it).
-initSidebarDrag(els.listNav, ({ kind, id, groupId, index }) => {
+initDragList(els.listNav, ({ kind, id, groupId, index }) => {
   if (kind === 'group') moveGroup(id, index);
   else moveList(id, groupId, index);
   render();
@@ -334,14 +336,55 @@ els.searchInput.addEventListener('input', () => {
 // ===== Event delegation: ONE listener on the whole list area handles every item =====
 
 els.listView.addEventListener('change', event => {
-  if (!event.target.matches('.item-check')) return;
   const id = itemIdFromEvent(event);
   if (!id) return;
-  toggleDone(id);
-  render();
+  if (event.target.matches('.item-check')) {        // the task's own checkbox
+    toggleDone(id);
+    render();
+  } else if (event.target.matches('.sub-check')) {  // a step's checkbox in the tray
+    const subId = event.target.dataset.subId;
+    toggleSubtask(id, subId);
+    syncDraftStep(id, draft => {               // same task open in the edit panel? tick it there too
+      const sub = draft.find(s => s.id === subId);
+      if (sub) sub.done = event.target.checked;
+    });
+    render();
+    focusInItem(id, '.sub-check[data-sub-id="' + CSS.escape(subId) + '"]');
+  }
 });
 
+// The "New step" box + Add button in an expanded task's tray.
+els.listView.addEventListener('submit', event => {
+  if (!event.target.matches('.step-add')) return;
+  event.preventDefault();                       // a form submit would otherwise reload the page
+  const id = itemIdFromEvent(event);
+  const input = event.target.querySelector('.step-add-input');
+  const sub = addSubtask(id, input.value);
+  if (sub) syncDraftStep(id, draft => draft.push({ ...sub }));
+  render();
+  focusInItem(id, '.step-add-input');           // ready to type the next step
+});
+
+// If the edit panel has this task open, apply the same change to its draft,
+// or pressing Save there would undo what was just done in the list.
+function syncDraftStep(itemId, change) {
+  if (getEditingId() !== itemId) return;
+  change(getStepDraft());
+  renderStepEditor();
+}
+
 els.listView.addEventListener('click', event => {
+  // ▸ / ▾: show or hide a task's steps.
+  const toggle = event.target.closest('.item-toggle');
+  if (toggle) {
+    const id = itemIdFromEvent(event);
+    if (uiState.expandedItems.has(id)) uiState.expandedItems.delete(id);
+    else uiState.expandedItems.add(id);
+    render();
+    focusInItem(id, '.item-toggle');             // keyboard users stay on the button
+    return;
+  }
+
   const itemName = event.target.closest('.item-name');
   const notesFlag = event.target.closest('.item-notes-flag');
   if (!itemName && !notesFlag) return;
@@ -375,6 +418,83 @@ els.scoreHelpToggle.addEventListener('click', () => {
   setScoreHelpOpen(els.scoreHelp.hidden);
 });
 
+// ----- Steps (a draft until Save; see stepDraft in ui.js) -----
+
+// Index of a step row's draft entry, from any element inside the row.
+function draftIndexFromEvent(event) {
+  const row = event.target.closest('.step-edit-row');
+  return row ? getStepDraft().findIndex(sub => sub.id === row.dataset.subId) : -1;
+}
+
+// Add an empty step at `index` and put the cursor in it. Blank steps are
+// dropped on Save (cleanSubtasks), so adding one by accident is harmless.
+function insertDraftStep(index) {
+  const sub = { id: makeId(), name: '', done: false };
+  getStepDraft().splice(index, 0, sub);
+  renderStepEditor();
+  focusStepName(sub.id);
+}
+
+els.addStep.addEventListener('click', () => insertDraftStep(getStepDraft().length));
+
+// Typing a name: update the draft only. No redraw, so the cursor stays put.
+els.stepEditor.addEventListener('input', event => {
+  if (!event.target.matches('.step-edit-name')) return;
+  const i = draftIndexFromEvent(event);
+  if (i !== -1) getStepDraft()[i].name = event.target.value;
+});
+
+// Ticking a step: update the draft and redraw (the 2/4 count and the bar change).
+els.stepEditor.addEventListener('change', event => {
+  if (!event.target.matches('.step-edit-check')) return;
+  const i = draftIndexFromEvent(event);
+  if (i === -1) return;
+  getStepDraft()[i].done = event.target.checked;
+  renderStepEditor();
+});
+
+// × deletes a step from the draft (Cancel would bring it back).
+els.stepEditor.addEventListener('click', event => {
+  if (!event.target.closest('.step-delete')) return;
+  const i = draftIndexFromEvent(event);
+  if (i === -1) return;
+  getStepDraft().splice(i, 1);
+  renderStepEditor();
+  els.addStep.focus(); // the button pressed is gone; land somewhere sensible
+});
+
+els.stepEditor.addEventListener('keydown', event => {
+  // Enter in a step's name box starts a new step right below it, like a checklist app.
+  // preventDefault stops Enter's usual job inside a form: pressing Save.
+  if (event.key === 'Enter' && event.target.matches('.step-edit-name')) {
+    event.preventDefault();
+    insertDraftStep(draftIndexFromEvent(event) + 1);
+    return;
+  }
+  // ↑ / ↓ on a focused ⋮⋮ grip moves the step one place (the keyboard way to drag).
+  const grip = event.target.closest('.drag-grip');
+  if (!grip || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+  event.preventDefault();
+  const draft = getStepDraft();
+  const from = draftIndexFromEvent(event);
+  const to = from + (event.key === 'ArrowUp' ? -1 : 1);
+  if (to < 0 || to >= draft.length) return;
+  draft.splice(to, 0, draft.splice(from, 1)[0]); // take it out, put it back one place over
+  renderStepEditor();
+  focusGrip('step', grip.dataset.id);
+});
+
+// Dragging a ⋮⋮ grip: drag.js works out the new index (counted with the step
+// already taken out), exactly what splice needs to put it back in.
+initDragList(els.stepEditor, ({ id, index }) => {
+  const draft = getStepDraft();
+  const from = draft.findIndex(sub => sub.id === id);
+  if (from === -1) return;
+  const [moved] = draft.splice(from, 1);
+  draft.splice(index, 0, moved);
+  renderStepEditor();
+});
+
 els.editForm.addEventListener('submit', event => {
   event.preventDefault();
   const id = getEditingId();
@@ -391,6 +511,7 @@ els.editForm.addEventListener('submit', event => {
     priority: Number(els.editPriority.value),
     dueDate,
     dueTime: dueDate ? (els.editTime.value || null) : null,
+    subtasks: getStepDraft(), // updateItem cleans it (blank steps dropped)
   });
   closePanel();
 });
@@ -540,8 +661,9 @@ markPicked(els.newListPicker, uiState.newListStyle);
 render(); // opens on To-do next
 
 // Re-draw every minute so "Today" / "Overdue" labels stay correct while the page is open.
-// Skipped mid-drag or mid-rename: redrawing would throw away the row being
-// dragged, or the name box being typed in.
+// Skipped mid-drag, mid-rename or while typing a new step in a task's tray:
+// redrawing would throw away the row being dragged, or the box being typed in.
 setInterval(() => {
-  if (!isDragging() && !uiState.renamingGroupId) render();
+  const typingStep = document.activeElement?.matches('.step-add-input');
+  if (!isDragging() && !uiState.renamingGroupId && !typingStep) render();
 }, 60 * 1000);
