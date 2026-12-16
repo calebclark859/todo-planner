@@ -633,24 +633,19 @@ function createItemElement(
   );
   li.append(checkbox);
 
-  // ▸ / ▾ right beside the checkbox. Tasks with no steps get an empty spacer the
-  // same width instead, so every task name still starts at the same place.
-  if (hasSteps) {
-    const toggle = document.createElement("button");
-    toggle.type = "button";
-    toggle.className = "item-toggle";
-    toggle.setAttribute("aria-expanded", String(isExpanded));
-    toggle.setAttribute(
-      "aria-label",
-      (isExpanded ? "Hide steps for " : "Show steps for ") + item.name,
-    );
-    toggle.innerHTML = CHEVRON_ICON; // fixed icon, rotated by CSS when expanded
-    li.append(toggle);
-  } else {
-    const spacer = document.createElement("span");
-    spacer.className = "item-toggle-spacer";
-    li.append(spacer);
-  }
+  // ▸ / ▾ right beside the checkbox, on EVERY task: expanding one with no steps
+  // yet opens the tray with just the "New step" box, so a first step can be added
+  // without the edit panel. It's fainter on those (.is-empty) to keep rows calm.
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "item-toggle" + (hasSteps ? "" : " is-empty");
+  toggle.setAttribute("aria-expanded", String(isExpanded));
+  toggle.setAttribute(
+    "aria-label",
+    (isExpanded ? "Hide steps for " : "Show steps for ") + item.name,
+  );
+  toggle.innerHTML = CHEVRON_ICON; // fixed icon, rotated by CSS when expanded
+  li.append(toggle);
 
   if (status === "overdue") {
     const mark = document.createElement("span");
@@ -710,7 +705,7 @@ function createItemElement(
     li.append(chip);
   }
 
-  if (hasSteps && isExpanded) li.append(createStepsTray(item));
+  if (isExpanded) li.append(createStepsTray(item)); // with no steps: just the "New step" box
   return li;
 }
 

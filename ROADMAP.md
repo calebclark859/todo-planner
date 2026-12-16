@@ -276,7 +276,7 @@ Each improvement gets the same design phase as Milestones 3–4 (short interview
 ### 4. Sub-tasks / steps (branch `sub-tasks`)
 
 **Chosen design: "B · Progress bar", mixed with A**
-- A task with steps shows a **▸ / ▾ toggle right beside its checkbox** (from A) and a **slim progress bar** under its name: "2 of 4 steps" (from B). Tasks without steps show neither.
+- A task with steps shows a **▸ / ▾ toggle right beside its checkbox** (from A) and a **slim progress bar** under its name: "2 of 4 steps" (from B). Every task has the toggle (fainter until it has steps), so a first step can be added inline; the bar only appears once there are steps.
 - Expanding opens a **tinted tray** under the task: a checkbox per step, then a "New step" box with an **Add** button. Ticking or adding here saves immediately.
 - The **edit panel** has a **Steps** section: a **2/4** counter, the progress bar, and rows of ⋮⋮ grip, checkbox, name and ×. **Drag the grip** to reorder (or focus it and press ↑ / ↓). A dashed **+ Add step** button (from A) adds a row; Enter in a step's name adds the next one. Panel changes are a draft, kept by **Save** and thrown away by **Cancel**, like the other fields.
 - Finishing every step does **not** finish the task: the bar just fills up. One level only (steps don't have steps).

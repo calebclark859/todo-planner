@@ -775,11 +775,13 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .item.is-done .item-name { text-decoration: line-through; color: var(--muted); }
 
 /* ===== Sub-tasks (steps) in the list ===== */
-/* ▸ / ▾ beside the checkbox (or an empty spacer the same size, so names line up).
-   The negative margin tucks it a little closer to the checkbox than the usual 12px gap. */
-.item-toggle,
-.item-toggle-spacer { flex-shrink: 0; width: 24px; height: 24px; margin-left: -6px; }
+/* ▸ / ▾ beside the checkbox, on every task. The negative margin tucks it a little
+   closer to the checkbox than the usual 12px gap. */
 .item-toggle {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  margin-left: -6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -790,6 +792,9 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   color: var(--muted);
 }
 .item-toggle:hover { background: rgb(var(--ink-rgb) / 0.06); }
+.item-toggle.is-empty { opacity: 0.55; }  /* no steps yet: present, but quiet */
+.item-toggle.is-empty:hover,
+.item-toggle.is-empty:focus-visible { opacity: 1; }
 
 .item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 
